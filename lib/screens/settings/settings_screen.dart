@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/app_settings.dart';
 import '../../providers/settings_provider.dart';
@@ -19,6 +21,33 @@ class SettingsScreen extends ConsumerWidget {
     ThemeMode.light: 'Açık',
     ThemeMode.dark: 'Koyu',
   };
+
+  static final _privacyUrl = Uri.parse(
+    'https://siraze.vefayazilim.com/gizlilik/',
+  );
+
+  static Future<void> _openPrivacy(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    var opened = false;
+    try {
+      opened = await launchUrl(
+        _privacyUrl,
+        mode: LaunchMode.externalApplication,
+      );
+    } on PlatformException {
+      // Tarayıcı yok; adres aşağıda gösterilir.
+    }
+    if (opened) return;
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Tarayıcı açılamadı. Adres: siraze.vefayazilim.com/gizlilik',
+          ),
+        ),
+      );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -75,6 +104,14 @@ class SettingsScreen extends ConsumerWidget {
                         const SizedBox(height: 8),
                         Text('Sürüm $version', style: text.bodySmall),
                       ],
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                          onPressed: () => _openPrivacy(context),
+                          child: const Text('Gizlilik politikası'),
+                        ),
+                      ),
                       Align(
                         alignment: Alignment.centerLeft,
                         child: TextButton(
