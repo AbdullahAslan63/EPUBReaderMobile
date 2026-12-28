@@ -1,11 +1,11 @@
-"""Eski ve yeni hattı aynı altın kümede karşılaştırır.
+"""Dönüşüm doğruluğunu elle doğrulanmış altın kümede ölçer.
 
 Altın küme klasöründe her örnek iki dosyadır:
   ad.pdf  — en çok birkaç sayfalık kesit
   ad.md   — elle doğrulanmış metin: paragraflar arasında boş satır, başlık `# `,
             dipnot `[^1]: `, metindeki işaret `[^1]`
 
-Kullanım: python3 bench/run.py KLASÖR [--only legacy|worker]
+Kullanım: python3 bench/run.py KLASÖR
 """
 
 import argparse
@@ -105,49 +105,40 @@ def score(truth, refs, got, got_refs):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("golden", type=Path)
-    parser.add_argument("--only", choices=["legacy", "worker"])
     args = parser.parse_args()
     out = Path(os.environ.get("BENCH_OUT", HERE / "out"))
     out.mkdir(parents=True, exist_ok=True)
-    lanes = [args.only] if args.only else ["legacy", "worker"]
-    totals = {lane: {} for lane in lanes}
+    totals = {}
     checker = shutil.which("epubcheck")
     for pdf in sorted(args.golden.glob("*.pdf")):
         truth, refs = read_truth(pdf.with_suffix(".md"))
-        for lane in lanes:
-            target = out / f"{pdf.stem}.{lane}.epub"
-            target.unlink(missing_ok=True)
-            started = time.monotonic()
-            run = subprocess.run(
-                ["node", str(HERE / "convert.js"), lane, str(pdf), str(target)],
-                capture_output=True, encoding="utf-8", errors="replace",
-            )  # fmt: skip
-            seconds = time.monotonic() - started
-            if run.returncode:
-                print(f"{pdf.stem} [{lane}] başarısız: {run.stderr[-300:]}", file=sys.stderr)
-                result = {"karakter hatası": 1.0}
-            else:
-                result = score(truth, refs, *read_epub(target))
-                if checker:
-                    check = subprocess.run([checker, "-q", str(target)], capture_output=True)
-                    result["geçerli EPUB"] = float(check.returncode == 0)
-            result["saniye"] = seconds
-            print(json.dumps({"örnek": pdf.stem, "hat": lane, **result}, ensure_ascii=False))
-            for name, value in result.items():
-                if value is not None:
-                    totals[lane].setdefault(name, []).append(value)
-    print("\n| Ölçü | " + " | ".join(lanes) + " |\n|---|" + "---|" * len(lanes))
-    for name in dict.fromkeys(n for lane in lanes for n in totals[lane]):
-        cells = []
-        for lane in lanes:
-            values = totals[lane].get(name)
-            if not values:
-                cells.append("yok")
-            elif name == "saniye":
-                cells.append(f"{sum(values):.1f}")
-            else:
-                cells.append(f"%{100 * sum(values) / len(values):.2f}")
-        print(f"| {name} | " + " | ".join(cells) + " |")
+        target = out / f"{pdf.stem}.epub"
+        target.unlink(missing_ok=True)
+        started = time.monotonic()
+        run = subprocess.run(
+            ["node", str(HERE / "convert.js"), str(pdf), str(target)],
+            capture_output=True, encoding="utf-8", errors="replace",
+        )  # fmt: skip
+        seconds = time.monotonic() - started
+        if run.returncode:
+            print(f"{pdf.stem} başarısız: {run.stderr[-300:]}", file=sys.stderr)
+            result = {"karakter hatası": 1.0}
+        else:
+            result = score(truth, refs, *read_epub(target))
+            if checker:
+                check = subprocess.run([checker, "-q", str(target)], capture_output=True)
+                result["geçerli EPUB"] = float(check.returncode == 0)
+        result["saniye"] = seconds
+        print(json.dumps({"örnek": pdf.stem, **result}, ensure_ascii=False))
+        for name, value in result.items():
+            if value is not None:
+                totals.setdefault(name, []).append(value)
+    print("\n| Ölçü | Sonuç |\n|---|---|")
+    for name, values in totals.items():
+        if name == "saniye":
+            print(f"| {name} | {sum(values):.1f} |")
+        else:
+            print(f"| {name} | %{100 * sum(values) / len(values):.2f} |")
 
 
 if __name__ == "__main__":

@@ -140,7 +140,7 @@ güvenilmez.
 ## 7. Non-functional (v1 hedefleri)
 
 - EPUB ekleme ve okuma **çevrimdışı**. PDF dönüşümü uygulama içindeki sabit sunucuya gider (`ConverterConfig`); dönüşmüş kitabın okuması yine çevrimdışıdır. Kullanıcıdan adres/anahtar istenmez.
-- Dönüştürme servisi `converter/`: Express, disk kuyruğu ve iki hat. Varsayılan hat `ocrmypdf` + Calibre'dir; `CONVERTER_PIPELINE=worker` ile sayfa düzenini anlayan Python işçisi açılır (`converter/README.md`). `CONVERTER_API_KEY` boşsa uçlar açık, doluysa Bearer zorunludur; her durumda IP başına sınır vardır. VPS’te `epub-converter` systemd birimi çalışır.
+- Dönüştürme servisi `converter/`: Express, disk kuyruğu ve sayfa düzenini anlayan Python işçisi (`converter/README.md`). `CONVERTER_API_KEY` boşsa uçlar açık, doluysa Bearer zorunludur; her durumda IP başına sınır vardır. VPS’te `epub-converter` systemd birimi çalışır.
 - Faz 4 çoklu cihaz senkronu ve Firebase Auth bu servisin kapsamında değildir.
 - İlerleme kaydı UI’yi kilitlemez (debounce’lu arka plan yazımı).
 - Büyük EPUB’larda ilk açılış yavaş olabilir; crash / ANR olmamalı.

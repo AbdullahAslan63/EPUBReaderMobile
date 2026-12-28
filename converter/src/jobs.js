@@ -79,7 +79,6 @@ export function createJobManager({
     return {
       dir,
       input: path.join(dir, 'input.pdf'),
-      ocr: path.join(dir, 'ocr.pdf'),
       epub: path.join(dir, 'out.epub'),
     };
   }
@@ -108,7 +107,7 @@ export function createJobManager({
     const id = randomUUID();
     await fs.mkdir(jobDir(id), { recursive: true });
     await moveFile(inputPdfPath, path.join(jobDir(id), 'input.pdf'));
-    // Sürümsüz hatta (Calibre) önbellek yoktur.
+    // Sürümü olmayan hatta önbellek yoktur.
     const key = pipeline.version
       ? [pipeline.version, await digest(pathsOf(id).input), title ?? ''].join('|')
       : null;
@@ -178,7 +177,6 @@ export function createJobManager({
       });
       // Kaynak PDF ve ara dosyalar artık gerekmez.
       await fs.rm(paths.input, { force: true });
-      await fs.rm(paths.ocr, { force: true });
       await fs.rm(path.join(paths.dir, 'pages'), { recursive: true, force: true });
     } catch (err) {
       if (!removed.has(id)) {

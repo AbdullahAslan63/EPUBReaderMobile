@@ -10,23 +10,20 @@ Express uygulaması PDF'i alır, diskteki kuyruğa koyar ve EPUB döndürür.
 | `DELETE /v1/conversions/:id` | İşi durdurur ve dosyalarını siler |
 | `GET /health` | `{ok, queue}` |
 
-## İki hat
+## Dönüşüm
 
-- **legacy** (varsayılan): `ocrmypdf` + Calibre.
-- **worker**: `worker/` içindeki Python işçisi. Sayfa sayfa çalışır:
-  1. `extract.py` harfleri konumlarıyla okur. Bozuk kodlu veya taranmış sayfayı ayırır,
-     eski Türkçe yazı tiplerindeki `ý þ ð` harflerini düzeltir.
-  2. `ocr.py` taranmış sayfayı düzeltip Tesseract ile okur. Eğrilik, gölge, yan duran
-     sayfa ve tek karedeki iki sayfa burada çözülür; zayıf satırlar Arapça modelle
-     yeniden denenir.
-  3. `layout.py` sütunları, okuma sırasını ve tabloları bulur.
-  4. `structure.py` üst/alt bilgiyi çıkarır; paragrafları, başlıkları ve dipnotları kurar.
-  5. `epub.py` EPUB 3 yazar.
+`worker/` içindeki Python işçisi sayfa sayfa çalışır:
 
-  İşçi beklenmedik biçimde çökerse iş kendiliğinden eski hatla tamamlanır. Biten
-  sayfalar diske yazılır; yeniden başlatmada kaldığı yerden sürer.
+1. `extract.py` harfleri konumlarıyla okur. Bozuk kodlu veya taranmış sayfayı ayırır,
+   eski Türkçe yazı tiplerindeki `ý þ ð` harflerini düzeltir.
+2. `ocr.py` taranmış sayfayı düzeltip Tesseract ile okur. Eğrilik, gölge, yan duran
+   sayfa ve tek karedeki iki sayfa burada çözülür; zayıf satırlar Arapça modelle
+   yeniden denenir.
+3. `layout.py` sütunları, okuma sırasını ve tabloları bulur.
+4. `structure.py` üst/alt bilgiyi çıkarır; paragrafları, başlıkları ve dipnotları kurar.
+5. `epub.py` EPUB 3 yazar.
 
-Hat `CONVERTER_PIPELINE=worker` ile açılır. **Önce ölçün, sonra açın.**
+Biten sayfalar diske yazılır; yeniden başlatmada iş kaldığı yerden sürer.
 
 ## Ölçüm
 
@@ -37,7 +34,7 @@ Altın küme klasörüne `ad.pdf` ve elle doğrulanmış `ad.md` çiftleri konur
 python3 bench/run.py bench/golden
 ```
 
-Çıktı iki hattın karakter hatası, `ı i ş ğ` doğruluğu, başlık, okuma sırası, dipnot,
+Çıktı karakter hatası, `ı i ş ğ` doğruluğu, başlık, okuma sırası, dipnot,
 EPUBCheck ve süre tablosudur.
 
 ## Docker
@@ -61,7 +58,6 @@ doğrulayın, sonra birime şunları ekleyin:
 ```ini
 Environment=WORKER_PYTHON=/opt/epub-worker/bin/python
 Environment=WORKER_TESSDATA=/opt/tessdata
-Environment=CONVERTER_PIPELINE=worker
 MemoryMax=6G
 NoNewPrivileges=yes
 ```

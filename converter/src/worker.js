@@ -31,56 +31,42 @@ async function callWorker([program, ...lead], args, { timeoutMs, signal, onMessa
   throw new Error(`epubworker çıkış kodu ${code}. ${stderr}`);
 }
 
-/**
- * Yeni hat: sayfa düzenini anlayan Python işçisi.
- *
- * İşçi beklenmedik biçimde çökerse ve [fallback] verilmişse iş eski hatla
- * tamamlanır; parola gibi kullanıcı hatalarında denenmez.
- */
+/** Sayfa düzenini anlayan Python işçisi. */
 export function createWorkerPipeline({
   command = [process.env.WORKER_PYTHON || 'python3', '-m', 'epubworker'],
   langs = 'tur+eng',
   workers = 0,
   timeoutMs = 6 * HOUR,
-  fallback = null,
-  log = (message) => process.stderr.write(`${message}\n`),
 } = {}) {
-  async function pipeline(paths, hooks) {
-    const { onStatus, onProgress, signal, title } = hooks;
+  async function pipeline(paths, { onStatus, onProgress, signal, title }) {
     let stage = 'ocr';
     await onStatus(stage);
-    try {
-      const result = await callWorker(
-        command,
-        [
-          paths.input,
-          paths.epub,
-          '--work-dir',
-          path.join(paths.dir, 'pages'),
-          '--langs',
-          langs,
-          '--workers',
-          String(workers),
-          ...(title ? [`--title=${title}`] : []),
-        ],
-        {
-          timeoutMs,
-          signal,
-          onMessage: (message) => {
-            if (message.total) onProgress?.(message.page, message.total);
-            if (message.stage && message.stage !== stage) {
-              stage = message.stage;
-              void onStatus(stage).catch(() => {});
-            }
-          },
+    const result = await callWorker(
+      command,
+      [
+        paths.input,
+        paths.epub,
+        '--work-dir',
+        path.join(paths.dir, 'pages'),
+        '--langs',
+        langs,
+        '--workers',
+        String(workers),
+        ...(title ? [`--title=${title}`] : []),
+      ],
+      {
+        timeoutMs,
+        signal,
+        onMessage: (message) => {
+          if (message.total) onProgress?.(message.page, message.total);
+          if (message.stage && message.stage !== stage) {
+            stage = message.stage;
+            void onStatus(stage).catch(() => {});
+          }
         },
-      );
-      return { quality: { reviewPages: result.reviewPages, pages: result.pages } };
-    } catch (error) {
-      if (!fallback || error instanceof PipelineError) throw error;
-      log(`yeni hat başarısız, eski hat deneniyor: ${error.message}`);
-      return fallback(paths, hooks);
-    }
+      },
+    );
+    return { quality: { reviewPages: result.reviewPages, pages: result.pages } };
   }
 
   /** Aynı PDF bu sürümle çevrildiyse sonuç yeniden kullanılır. */

@@ -42,24 +42,17 @@ test('ilerleme, adım ve kalite işçiden gelir', async (t) => {
   assert.equal(result.quality.reviewPages, 1);
 });
 
-test('kullanıcı hatası eski hatta düşmeden iletilir', async (t) => {
+test('işçinin kullanıcı hatası olduğu gibi iletilir', async (t) => {
   const run = await fakePython(t, `${say({ error: 'PDF parola korumalı.' })}process.exit(3)`);
-  const pipeline = createWorkerPipeline({
-    command: run.command,
-    fallback: () => assert.fail('eski hat çağrılmamalı'),
-  });
+  const pipeline = createWorkerPipeline({ command: run.command });
   await assert.rejects(
     pipeline(run.paths, run.hooks),
     (error) => error instanceof PipelineError && error.message === 'PDF parola korumalı.',
   );
 });
 
-test('işçi çökerse iş eski hatla tamamlanır', async (t) => {
+test('işçi çökerse iş başarısız olur', async (t) => {
   const run = await fakePython(t, 'process.exit(1)');
-  const pipeline = createWorkerPipeline({
-    command: run.command,
-    log: () => {},
-    fallback: async () => ({ quality: { reviewPages: 0 } }),
-  });
-  assert.deepEqual(await pipeline(run.paths, run.hooks), { quality: { reviewPages: 0 } });
+  const pipeline = createWorkerPipeline({ command: run.command });
+  await assert.rejects(pipeline(run.paths, run.hooks), /çıkış kodu 1/);
 });

@@ -1,16 +1,12 @@
 FROM node:22-bookworm
 
-# ocrmypdf + calibre eski hattır; yeni hat (worker/) yalnızca tesseract kullanır.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    calibre \
     epubcheck \
-    ocrmypdf \
     python3-venv \
-    tesseract-ocr-eng \
-    tesseract-ocr-tur \
+    tesseract-ocr \
     && rm -rf /var/lib/apt/lists/*
 
-# En doğru modeller (Apache-2.0). Eski hat dağıtımın modellerinde kalır.
+# En doğru modeller (Apache-2.0).
 RUN mkdir -p /opt/tessdata && cd /opt/tessdata \
     && for lang in ara eng osd tur; do \
          curl -fsSLO "https://github.com/tesseract-ocr/tessdata_best/raw/4.1.0/$lang.traineddata"; \

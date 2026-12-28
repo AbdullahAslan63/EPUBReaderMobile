@@ -24,8 +24,7 @@ yapıp EPUB döner; okuma yine yalnızca EPUB ve CFI ile, çevrimdışıdır.
 - **Lint:** AidatPanel ile uyumlu `analysis_options.yaml` (flutter_lints / strict)
 - **PDF dönüşümü:** `converter/` — Express, disk kuyruğu ve Python işçisi
   (`converter/worker/`: pypdfium2, Tesseract, kendi düzen çözümü, EPUB 3 yazımı).
-  Eski ocrmypdf + Calibre hattı varsayılan ve yedektir; yeni hat
-  `CONVERTER_PIPELINE=worker` ile, `converter/bench/` ölçümünde öne geçince açılır.
+  Tek hat budur; doğruluk `converter/bench/` ile ölçülür.
   AGPL kitaplık (PyMuPDF) eklemeyin.
   Adres `lib/config/converter_config.dart` içinde sabit; kullanıcıdan istenmez.
   Faz 4 senkronu değildir.
@@ -94,9 +93,9 @@ lib/
   widgets/        # BookSpine, SirazeBand, RibbonProgress, sayfalar arası parçalar
   theme/          # Belirteçler, cilt bezleri, okuma paletleri
 converter/        # PDF → EPUB servisi. Faz 4 senkronu değil.
-  src/            # Express, kuyruk, hatların yönetimi
+  src/            # Express, kuyruk, işçinin yönetimi
   worker/         # Python işçisi ve testleri
-  bench/          # Eski ve yeni hattın karşılaştırması
+  bench/          # Doğruluk ölçümü
 ```
 
 ## Yapılmaması gerekenler

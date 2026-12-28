@@ -9,7 +9,7 @@ export class PipelineError extends Error {
   }
 }
 
-/** Süreci çocuklarıyla birlikte sonlandırır (ocrmypdf birçok tesseract açar). */
+/** Süreci çocuklarıyla birlikte sonlandırır (işçi birçok tesseract açar). */
 function killTree(child) {
   if (child.pid === undefined) return;
   if (process.platform === 'win32') {
