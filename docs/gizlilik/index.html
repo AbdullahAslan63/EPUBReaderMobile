@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Şiraze gizlilik politikası</title>
+<meta name="description" content="Şiraze EPUB okuyucunun hangi verileri işlediği, PDF dosyalarının nereye gittiği ve ne zaman silindiği.">
+<meta name="color-scheme" content="light dark">
+<!-- Sayfanın kendi koyu teması var; Dark Reader renkleri bozmasın. -->
+<meta name="darkreader-lock">
+<meta name="referrer" content="no-referrer">
+<style>
+  @font-face {
+    font-family: "Sofia Sans";
+    src: url("../fonts/SofiaSans.woff2") format("woff2");
+    font-weight: 1 1000;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "Sofia Sans Condensed";
+    src: url("../fonts/SofiaSansCondensed.woff2") format("woff2");
+    font-weight: 1 1000;
+    font-display: swap;
+  }
+
+  /* Renkler lib/theme/app_tokens.dart ve cloth_palette.dart ile aynıdır. */
+  :root {
+    --ground: #ecefee;
+    --shelf: #d3d9d7;
+    --shelf-edge: #b4bebb;
+    --rule: #b4bebb;
+    --raised: #f8faf9;
+    --ink: #14201f;
+    --muted: #4c5a58;
+    --accent: #27407a;
+    --thread: #d9a441;
+    --civit: #27407a;
+    --zumrut: #1f5b4a;
+    --hardal: #b9832a;
+    --petrol: #1e5566;
+    --foil-light: #f2f5f3;
+    --foil-dark: #14201f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #13181a;
+      --shelf: #22292c;
+      --shelf-edge: #0b0e0f;
+      --rule: #343e42;
+      --raised: #1b2225;
+      --ink: #e3e9e7;
+      --muted: #9daba8;
+      --accent: #9db4ec;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font: 400 1.125rem/1.6 "Sofia Sans", system-ui, sans-serif;
+  }
+  .band {
+    height: 8px;
+    background: repeating-linear-gradient(
+      120deg, var(--civit) 0 6px, var(--thread) 6px 12px);
+  }
+  .page {
+    max-width: 62rem;
+    margin: 0 auto;
+    padding: 0 1.25rem 5rem;
+  }
+  a { color: var(--accent); text-underline-offset: 0.18em; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+  .intro { padding-top: 2.5rem; }
+  .intro .app { margin: 0; color: var(--muted); }
+  h1 {
+    margin: 0 0 1.25rem;
+    font-size: clamp(2.25rem, 1.6rem + 3vw, 3.5rem);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .lead {
+    max-width: 34em;
+    margin: 0;
+    font-size: clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem);
+    line-height: 1.4;
+    text-wrap: pretty;
+  }
+
+  /* Raf: dolu sırtlar cihazda kalır, kesik çizgili sırt sunucuya gider. */
+  .shelf {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: clamp(1.25rem, 6vw, 4.5rem);
+    margin: 2.75rem 0 3.5rem;
+  }
+  .group { display: contents; }
+  .books {
+    grid-row: 1;
+    display: flex;
+    align-items: flex-end;
+    gap: clamp(3px, 1vw, 6px);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .shelf::after {
+    content: "";
+    grid-row: 2;
+    grid-column: 1 / -1;
+    height: 14px;
+    margin: 0 -1.25rem;
+    background: var(--shelf);
+    border-bottom: 3px solid var(--shelf-edge);
+  }
+  .caption {
+    grid-row: 3;
+    margin: 0.75rem 0 0;
+    color: var(--muted);
+    font-size: 1rem;
+    line-height: 1.35;
+  }
+  .caption strong { display: block; color: var(--ink); font-weight: 700; }
+  .spine {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: clamp(44px, 12.5vw, 84px);
+    height: var(--h);
+    padding: 0.9rem 0;
+    border-radius: 3px;
+    background: var(--cloth);
+    box-shadow: inset 3px 0 rgb(0 0 0 / 0.18), inset -3px 0 rgb(0 0 0 / 0.18);
+    color: var(--foil, var(--foil-light));
+    font: 700 clamp(1.2rem, 1rem + 1vw, 1.6rem)/1 "Sofia Sans Condensed", "Sofia Sans", sans-serif;
+    text-decoration: none;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    white-space: nowrap;
+  }
+  .spine.wide { width: clamp(50px, 15vw, 128px); }
+  .spine:hover { text-decoration: underline; }
+  .spine.sent {
+    background: var(--raised);
+    border: 2px dashed var(--muted);
+    border-bottom-style: solid; /* 180° döndüğü için üst kenar */
+    border-top: 0;
+    border-radius: 0;
+    box-shadow: none;
+    color: var(--ink);
+  }
+
+  section {
+    display: grid;
+    gap: 0.5rem 3rem;
+    padding: 2rem 0;
+    border-top: 1px solid var(--rule);
+    scroll-margin-top: 0.5rem;
+  }
+  h2 {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 750;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  .text { max-width: 38em; min-width: 0; }
+  .text > :first-child { margin-top: 0; }
+  .text > :last-child { margin-bottom: 0; }
+  .text p, .text ul, .text ol, .text dl { margin: 0 0 1rem; }
+  .text ul, .text ol { padding-left: 1.3rem; }
+  .text li + li { margin-top: 0.4rem; }
+  .text li::marker { color: var(--muted); }
+
+  dt { font-weight: 700; }
+  dd { margin: 0 0 0.9rem; }
+  dd:last-child { margin-bottom: 0; }
+
+  footer { padding-top: 1.5rem; border-top: 1px solid var(--rule); color: var(--muted); }
+  footer p { margin: 0; }
+
+  @media (max-width: 23rem) {
+    .shelf { column-gap: 0.75rem; }
+    .caption { font-size: 0.875rem; }
+  }
+  @media (min-width: 52rem) {
+    .page { padding-inline: 2.5rem; }
+    .shelf::after { margin-inline: -2.5rem; }
+    section { grid-template-columns: 15rem minmax(0, 1fr); padding: 2.5rem 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  @media print {
+    .shelf, .band { display: none; }
+    body { background: #fff; color: #000; font-size: 11pt; }
+  }
+</style>
+</head>
+<body>
+<div class="band" aria-hidden="true"></div>
+<div class="page">
+<main>
+  <header class="intro">
+    <p class="app">Şiraze: EPUB Okuyucu</p>
+    <h1>Gizlilik politikası</h1>
+    <p class="lead">Kitaplarınız, işaretleriniz ve okuma yeriniz cihazınızda kalır. Sunucumuza yalnızca EPUB’a çevirmek için seçtiğiniz PDF’ler gider ve iş bitince silinir.</p>
+  </header>
+
+  <nav class="shelf" aria-label="Verileriniz nerede durur">
+    <div class="group">
+      <ul class="books">
+        <li><a class="spine wide" style="--h: 15.5rem; --cloth: var(--civit)" href="#cihaz">Kitaplar</a></li>
+        <li><a class="spine" style="--h: 13rem; --cloth: var(--zumrut)" href="#cihaz">Okuma yeri</a></li>
+        <li><a class="spine" style="--h: 14.25rem; --cloth: var(--hardal); --foil: var(--foil-dark)" href="#cihaz">İşaret ve notlar</a></li>
+        <li><a class="spine" style="--h: 12rem; --cloth: var(--petrol)" href="#cihaz">Ayarlar</a></li>
+      </ul>
+      <p class="caption"><strong>Cihazınızda</strong> Siz silene kadar</p>
+    </div>
+    <div class="group">
+      <ul class="books">
+        <li><a class="spine sent" style="--h: 13.5rem" href="#pdf">Çevrilecek PDF</a></li>
+      </ul>
+      <p class="caption"><strong>Sunucuda</strong> İş bitene kadar</p>
+    </div>
+  </nav>
+
+  <section id="cihaz">
+    <h2>Cihazınızda kalanlar</h2>
+    <div class="text">
+      <p>Uygulama şunları yalnızca cihazınızda saklar, bize göndermez:</p>
+      <ul>
+        <li>eklediğiniz EPUB dosyalarının kopyaları, kapakları, başlık ve yazar bilgileri</li>
+        <li>kaldığınız yer, okuma yüzdesi ve kitabı en son açtığınız zaman</li>
+        <li>işaretleriniz, notlarınız ve işaretlenen sayfadan kısa bir alıntı</li>
+        <li>yazı tipi, yazı boyutu ve tema gibi ayarlar</li>
+      </ul>
+      <p>Telefonunuzun yedekleme özelliği açıksa bu veriler Google veya Apple hesabınızdaki cihaz yedeğine girebilir. Bu yedeği siz yönetirsiniz, biz erişemeyiz.</p>
+    </div>
+  </section>
+
+  <section id="pdf">
+    <h2>PDF çevirdiğinizde</h2>
+    <div class="text">
+      <p>PDF eklemek isteğe bağlıdır. Eklediğinizde sırasıyla şunlar olur:</p>
+      <ol>
+        <li>PDF dosyası, dosya adı ve kitap adı şifreli bağlantıyla (HTTPS) sunucumuza gönderilir.</li>
+        <li>Sunucudaki yazılım dosyayı okuyup EPUB’a çevirir. Bu iş otomatiktir. Metin tanıma da aynı sunucuda yapılır, dosya başka bir hizmete gönderilmez.</li>
+        <li>Çevrim başarıyla bitince PDF sunucudan silinir.</li>
+        <li>Uygulama EPUB’u indirir ve sunucudaki kopyayı sildirir.</li>
+      </ol>
+      <p>Dosyaları yalnızca çevirmek için kullanırız. Reklam, profil çıkarma veya yapay zekâ eğitimi için kullanmayız.</p>
+      <p>PDF’in içinde size veya başkasına ait kişisel bilgiler olabilir. Sunucuya gitmesini istemediğiniz bir belgeyi PDF olarak eklemeyin. EPUB dosyaları hiçbir zaman gönderilmez.</p>
+    </div>
+  </section>
+
+  <section id="sure">
+    <h2>Sunucuda ne kadar kalır</h2>
+    <div class="text">
+      <dl>
+        <dt>PDF dosyası</dt>
+        <dd>Çevrim başarıyla bitince hemen silinir. Çevrim başarısız olursa en geç 25 saat içinde silinir.</dd>
+        <dt>Hazırlanan EPUB, kitap adı ve dosyanın sayısal özeti</dt>
+        <dd>Uygulama EPUB’u indirince silinir. İndirme veya silme tamamlanamazsa en geç 25 saat içinde silinir. Bu süre içinde aynı PDF aynı adla yeniden gönderilirse hazır sonuç yeniden kullanılır.</dd>
+        <dt>Yükleme sınırı için IP adresi</dt>
+        <dd>Yalnızca bellekte tutulur, son yüklemenizden sonra en geç 2 saat içinde silinir.</dd>
+        <dt>Sunucu günlükleri</dt>
+        <dd>Sunucu; IP adresini, istek zamanını, istenen adresi ve hataların teknik kaydını günlüğe yazabilir. Bu kayıtlar yalnızca güvenlik ve hata giderme için gerektiği sürece tutulur, başka amaçla kullanılmaz.</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section id="ip">
+    <h2>IP adresiniz</h2>
+    <div class="text">
+      <p>Sunucuya bağlanan her cihazın IP adresi görünür. Bunu iki iş için kullanırız: bir kişinin sırayı doldurmasını önlemek ve sunucuyu kötüye kullanıma karşı korumak. IP adresinizi kimliğinizle eşleştirmeyiz.</p>
+    </div>
+  </section>
+
+  <section id="toplanmayan">
+    <h2>Toplamadıklarımız</h2>
+    <div class="text">
+      <p>Şiraze’de hesap açılmaz, reklam gösterilmez, kullanım izlenmez. Uygulama adınızı, e-postanızı, konumunuzu, rehberinizi veya reklam kimliğinizi istemez. İçinde analiz veya reklam yazılımı yoktur.</p>
+    </div>
+  </section>
+
+  <section id="paylasim">
+    <h2>Kimlerle paylaşılır</h2>
+    <div class="text">
+      <p>Verilerinizi satmayız, reklam verenlerle paylaşmayız.</p>
+      <p>Sunucumuz, barındırma firması Contabo GmbH’nin Almanya’daki altyapısında çalışır. Türkiye’den PDF gönderdiğinizde dosyanız bu nedenle yurt dışına aktarılmış olur.</p>
+      <p>Yasal olarak zorunlu olduğumuzda, elimizde bulunan verileri yetkili makamlara veririz.</p>
+    </div>
+  </section>
+
+  <section id="kitap-ici">
+    <h2>Kitapların içindeki internet içeriği</h2>
+    <div class="text">
+      <p>Bazı EPUB dosyaları, görsel gibi içerikleri internetten çağıracak şekilde hazırlanmıştır. Böyle bir kitabı çevrimiçiyken açarsanız içeriğin bulunduğu site IP adresinizi görebilir. Bu siteler bize ait değildir. İstemezseniz kitabı internet bağlantısı kapalıyken okuyun.</p>
+    </div>
+  </section>
+
+  <section id="silme">
+    <h2>Verilerinizi silmek</h2>
+    <div class="text">
+      <ul>
+        <li><strong>Tek bir kitap:</strong> Kitabı uygulamadan silin. Dosyası, işaretleri ve okuma yeri cihazdan silinir. Çevrimi sürüyorsa internet bağlantınız varken sunucudaki iş de durdurulup silinir.</li>
+        <li><strong>Telefonda her şey:</strong> Uygulamayı kaldırın. Cihaz yedeğiniz varsa onu da telefonunuzun ayarlarından silin.</li>
+        <li><strong>Windows ve Linux’ta her şey:</strong> Uygulamayı kaldırmadan önce kitapları tek tek silin. Veriler Belgeler klasöründe durduğu için uygulamayla birlikte silinmeyebilir.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="haklar">
+    <h2>Haklarınız</h2>
+    <div class="text">
+      <p>6698 sayılı Kişisel Verilerin Korunması Kanunu’nun (KVKK) 11. maddesine göre verilerinizin işlenip işlenmediğini öğrenebilir, bilgi isteyebilir, düzeltilmesini veya silinmesini talep edebilir, işlemeye itiraz edebilir ve zarara uğradıysanız giderilmesini isteyebilirsiniz.</p>
+      <p>PDF’leri istediğiniz çevirme hizmetini verebilmek için (KVKK madde 5/2-c), IP adresini ve günlükleri sunucunun güvenliğine ilişkin meşru menfaatimiz için (madde 5/2-f) işleriz.</p>
+      <p>Başvurunuzu aşağıdaki adrese yazın, en geç 30 gün içinde yanıtlarız. Hesap olmadığı için bir dosyanın kime ait olduğunu bilemeyiz. Gönderdiğiniz bir PDF’i soruyorsanız kitabın adını ve gönderdiğiniz saati yazın. Yanıtımız yeterli gelmezse Kişisel Verileri Koruma Kurulu’na şikâyette bulunabilirsiniz.</p>
+    </div>
+  </section>
+
+  <section id="cocuklar">
+    <h2>Çocuklar</h2>
+    <div class="text">
+      <p>Şiraze genel bir okuma uygulamasıdır, özel olarak çocuklara yönelik değildir. Kullanıcının yaşını sormaz ve bilmez. Bir çocuğun kişisel bilgi içeren bir PDF gönderdiğini düşünüyorsanız bize yazın.</p>
+    </div>
+  </section>
+
+  <section id="iletisim">
+    <h2>Veri sorumlusu ve iletişim</h2>
+    <div class="text">
+      <p>Şiraze’nin geliştiricisi ve veri sorumlusu: Vefa Yazılım<br>
+      E-posta: <!--email_off--><a href="mailto:vefayazilimekibi@gmail.com">vefayazilimekibi@gmail.com</a><!--/email_off--></p>
+    </div>
+  </section>
+</main>
+<footer>
+  <p>Yürürlük tarihi: <time datetime="2026-12-29">29 Aralık 2026</time>. Politika değişirse yeni metni ve tarihini bu sayfada yayımlarız.</p>
+</footer>
+</div>
+</body>
+</html>
