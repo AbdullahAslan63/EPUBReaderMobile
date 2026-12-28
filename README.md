@@ -1,11 +1,11 @@
-# EPUB Kütüphanesi
+# Şiraze
 
 Kişisel EPUB okuyucu (Flutter). Hazır `.epub` dosyaları çevrimdışı eklenir;
 PDF seçilirse `converter/` servisi onu EPUB'a çevirir. Okuma her zaman
 çevrimdışıdır: kaldığın yerden devam, işaretler, kitap içi arama, yazı tipi ve
 sistemle birlikte değişen tema.
 
-- **Paket / applicationId:** `com.epubkutuphanesi.app`
+- **Paket / applicationId:** `com.siraze.app`
 - **UI dili (v1):** Türkçe
 - **Stack:** Riverpod, Hive, `flutter_epub_viewer`, `epubx`
 

@@ -89,11 +89,11 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.epubkutuphanesi" "\0"
-            VALUE "FileDescription", "epub_kutuphanesi" "\0"
+            VALUE "CompanyName", "com.siraze" "\0"
+            VALUE "FileDescription", "Şiraze" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "epub_kutuphanesi" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.epubkutuphanesi. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 com.siraze. All rights reserved." "\0"
             VALUE "OriginalFilename", "epub_kutuphanesi.exe" "\0"
             VALUE "ProductName", "epub_kutuphanesi" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"

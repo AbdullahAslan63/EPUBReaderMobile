@@ -14,7 +14,7 @@ val keys = Properties().apply {
 }
 
 android {
-    namespace = "com.epubkutuphanesi.app"
+    namespace = "com.siraze.app"
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
@@ -24,7 +24,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.epubkutuphanesi.app"
+        applicationId = "com.siraze.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

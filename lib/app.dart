@@ -33,7 +33,7 @@ class EpubKutuphanesiApp extends ConsumerWidget {
     final cloth = ref.watch(appClothProvider);
 
     return MaterialApp(
-      title: 'EPUB Kütüphanesi',
+      title: 'Şiraze',
       debugShowCheckedModeBanner: false,
       locale: const Locale('tr'),
       supportedLocales: const [Locale('tr')],

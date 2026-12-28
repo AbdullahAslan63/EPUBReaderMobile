@@ -21,9 +21,9 @@ servisi eklenmez.
 
 | Alan | Karar |
 |------|--------|
-| Görünen ad | EPUB Kütüphanesi |
+| Görünen ad | Şiraze |
 | Uygulama kimliği (çalışma adı) | epub_kutuphanesi |
-| Android / uygulama kimliği | `com.epubkutuphanesi.app` |
+| Android / uygulama kimliği | `com.siraze.app` |
 | UI dili (v1) | Türkçe |
 | Kod tabanı | Flutter (stable), tek repo |
 

@@ -1,4 +1,4 @@
-package com.epubkutuphanesi.app
+package com.siraze.app
 
 import io.flutter.embedding.android.FlutterActivity
 

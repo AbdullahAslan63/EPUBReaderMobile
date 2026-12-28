@@ -1,4 +1,4 @@
-# AGENTS.md — EPUB Kütüphanesi
+# AGENTS.md — Şiraze
 
 Bu dosya, bu proje üzerinde çalışan AI ajanları (Cursor, Claude Code vb.) için kurallardır.
 Özellik planı, kabul kriterleri ve fazlar için **KUTUPHANE.md** tek kaynaktır.
@@ -9,8 +9,8 @@ Flutter ile geliştirilen, çoklu platform (Android, iOS, Windows, Linux) kişis
 okuyucu. Hazır `.epub` çevrimdışı eklenir. PDF seçilirse `converter/` servisi OCR
 yapıp EPUB döner; okuma yine yalnızca EPUB ve CFI ile, çevrimdışıdır.
 
-- **Görünen ad:** EPUB Kütüphanesi  
-- **Paket / applicationId:** `com.epubkutuphanesi.app`  
+- **Görünen ad:** Şiraze  
+- **Paket / applicationId:** `com.siraze.app`  
 - **UI dili (v1):** Türkçe  
 
 ## Teknoloji yığını (kilitli)

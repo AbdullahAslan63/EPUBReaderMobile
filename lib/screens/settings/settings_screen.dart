@@ -63,7 +63,7 @@ class SettingsScreen extends ConsumerWidget {
                         onChanged: notifier.save,
                       ),
                       const SizedBox(height: 32),
-                      Text('EPUB Kütüphanesi', style: text.titleLarge),
+                      Text('Şiraze', style: text.titleLarge),
                       const SizedBox(height: 6),
                       Text(
                         'Kitaplarınız ve işaretleriniz bu cihazda saklanır. '
@@ -81,7 +81,7 @@ class SettingsScreen extends ConsumerWidget {
                           style: TextButton.styleFrom(padding: EdgeInsets.zero),
                           onPressed: () => showLicensePage(
                             context: context,
-                            applicationName: 'EPUB Kütüphanesi',
+                            applicationName: 'Şiraze',
                             applicationVersion: version,
                           ),
                           child: const Text('Açık kaynak lisansları'),
