@@ -11,6 +11,7 @@ import '../../services/reading_progress_service.dart';
 import '../../utils/chapter_index.dart';
 import '../../utils/resume_cfi.dart';
 import '../../utils/turkish_text.dart';
+import 'scroll_flow.dart';
 
 /// Okurun kitaptaki yeri.
 @immutable
@@ -39,11 +40,13 @@ class ReaderController {
     required ReadingProgressService progressService,
     String? startCfi,
     String? resumeCfi,
+    bool scrolls = false,
     this.onBookUpdated,
     this.saveDelay = const Duration(milliseconds: 600),
     EpubController? epubController,
   }) : _library = libraryService,
        _progress = progressService,
+       _placing = scrolls,
        initialCfi = startCfi ?? resumeCfi,
        epubController = epubController ?? EpubController(),
        position = ValueNotifier(
@@ -67,6 +70,7 @@ class ReaderController {
     required LibraryService library,
     required ReadingProgressService progress,
     String? startCfi,
+    bool scrolls = false,
     void Function(Book book)? onBookUpdated,
   }) async {
     final saved = await progress.getProgress(book.id);
@@ -80,6 +84,7 @@ class ReaderController {
       libraryService: library,
       progressService: progress,
       startCfi: startCfi,
+      scrolls: scrolls,
       resumeCfi: resolveResumeCfi(
         progressCfi: saved?.cfi,
         bookLastCfi: book.lastCfi,
@@ -121,6 +126,9 @@ class ReaderController {
   double? _pendingPercent;
   String? _anchorCfi;
   Timer? _anchorTimer;
+
+  /// Kaydırma akışı kurulana kadar bildirilen yerler geçicidir; kaydedilmez.
+  bool _placing;
   var _disposed = false;
 
   bool get canScrub => locationsJson != null && locationsJson!.isNotEmpty;
@@ -150,7 +158,7 @@ class ReaderController {
   }
 
   void onRelocated(EpubLocation location) {
-    if (_disposed) return;
+    if (_disposed || _placing) return;
     if (_pendingPercent != null) {
       // Konumlar önbellekteyse sıçrama hemen gelir; perde onu bekler.
       if (!canScrub) ready.value = true;
@@ -191,7 +199,8 @@ class ReaderController {
   }
 
   /// Görünüm (sayfa/kaydırma) değişince görüntüleyici baştan kurulur.
-  void prepareReload() {
+  void prepareReload({required bool scrolls}) {
+    _placing = scrolls;
     locationsReady.value = false;
     ready.value = false;
   }
@@ -273,8 +282,29 @@ class ReaderController {
   /// Ekran ölçeği kesirliyse komşu bölüm bir pikselden az taşar ve epub.js
   /// bölümün ilk sayfasında konumu önceki bölümden bildirir; o kadar az
   /// görünen bölüm hesaba katılmaz.
-  void preparePage() {
-    epubController.webViewController?.callMethod(_preparePage);
+  ///
+  /// Kaydırma düzeninde ayrıca akış kurulur ve okunan yere dönülür.
+  Future<void> preparePage() async {
+    final web = epubController.webViewController;
+    if (web == null) return;
+    unawaited(web.callMethod(_preparePage));
+    if (!_placing) return;
+    var placed = true;
+    try {
+      placed =
+          await web
+              .callAsync(installScrollFlow, [position.value.cfi])
+              .timeout(const Duration(seconds: 10)) ==
+          true;
+    } catch (_) {
+      // Akış kurulamazsa kitap epub.js'in kendi kaydırmasıyla okunur.
+    }
+    if (!placed || _disposed) return;
+    if (!identical(web, epubController.webViewController)) return;
+    _placing = false;
+    unawaited(
+      web.callMethod('(function(){if(rendition)rendition.reportLocation();})'),
+    );
   }
 
   static const _applyStyle = """
@@ -384,13 +414,22 @@ class ReaderController {
 
   String? chapterTitleAt(String cfi) => _index.chapterAt(cfi)?.title.trim();
 
-  /// Sayfanın ilk cümlesi; işaret listesinde yeri tanıtır.
+  static const _pageText = '''
+(function() {
+  var first = rendition.manager.currentLocation()[0].mapping;
+  return getTextFromCfi(first.start, first.end);
+})''';
+
+  /// Sayfanın ilk cümlesi; işaret listesinde yeri tanıtır. Ekranda iki bölüm
+  /// birden görünüyorsa üstteki okunur; paket iki bölümden aralık alamaz.
   Future<String?> pageExcerpt() async {
     try {
-      final page = await epubController.extractCurrentPageText().timeout(
-        const Duration(seconds: 2),
-      );
-      final text = (page.text ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
+      final page = await epubController.webViewController
+          ?.callAsync(_pageText)
+          .timeout(const Duration(seconds: 2));
+      final text = ((page as Map?)?['text'] as String? ?? '')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
       if (text.isEmpty) return null;
       if (text.length <= 160) return text;
       final cut = text.lastIndexOf(' ', 160);

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:epub_kutuphanesi/models/book.dart';
@@ -7,6 +8,8 @@ import 'package:epub_kutuphanesi/services/hive_boxes.dart';
 import 'package:epub_kutuphanesi/services/library_service.dart';
 import 'package:epub_kutuphanesi/services/reading_progress_service.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
+// ignore: implementation_imports
+import 'package:flutter_epub_viewer/src/platform/epub_web_view_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -29,6 +32,27 @@ class _FakeEpub extends EpubController {
     required String query,
     Duration? timeout,
   }) async => hits[query] ?? [];
+}
+
+class _FakeWeb implements EpubWebViewController {
+  final flow = Completer<Object?>();
+  List<dynamic>? flowArgs;
+
+  @override
+  Future<dynamic> callMethod(String name, [List<dynamic> args = const []]) =>
+      Future.value();
+
+  @override
+  Future<dynamic> callAsync(String name, [List<dynamic> args = const []]) {
+    flowArgs = args;
+    return flow.future;
+  }
+
+  @override
+  void addHandler(String name, EpubJsHandler callback) {}
+
+  @override
+  void dispose() {}
 }
 
 EpubLocation _at(String cfi, double progress) =>
@@ -55,7 +79,11 @@ void main() {
     if (dir.existsSync()) await dir.delete(recursive: true);
   });
 
-  Future<ReaderController> open({double percent = 0, String? cfi}) async {
+  Future<ReaderController> open({
+    double percent = 0,
+    String? cfi,
+    bool scrolls = false,
+  }) async {
     final book = Book(
       id: 'k',
       title: 'Kitap',
@@ -70,6 +98,7 @@ void main() {
       libraryService: library,
       progressService: progress,
       resumeCfi: cfi,
+      scrolls: scrolls,
       epubController: epub,
       saveDelay: const Duration(milliseconds: 20),
     );
@@ -86,6 +115,25 @@ void main() {
     expect(saved?.cfi, 'epubcfi(/6/4!/4/2)');
     expect(saved?.percent, 0.2);
     await reader.dispose();
+  });
+
+  test('kaydırma akışı kurulmadan bildirilen yer kaydedilmez', () async {
+    const saved = 'epubcfi(/6/8!/4/2)';
+    final web = _FakeWeb();
+    epub.webViewController = web;
+    final reader = await open(percent: 0.6, cfi: saved, scrolls: true);
+    final prepared = reader.preparePage();
+    reader.onRelocated(_at('epubcfi(/6/2!/4/2)', 0));
+    expect(reader.ready.value, isFalse);
+    expect(reader.position.value.cfi, saved);
+    expect(web.flowArgs, [saved]);
+
+    web.flow.complete(true);
+    await prepared;
+    reader.onRelocated(_at(saved, 0));
+    expect(reader.ready.value, isTrue);
+    await reader.dispose();
+    expect((await progress.getProgress('k'))?.cfi, saved);
   });
 
   test('kapanışta bekleyen konum yazılır', () async {

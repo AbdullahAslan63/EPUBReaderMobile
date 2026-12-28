@@ -126,6 +126,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         library: library,
         progress: ref.read(readingProgressServiceProvider),
         startCfi: widget.initialCfiOverride,
+        scrolls: !settings.paginated,
         onBookUpdated: books.upsert,
       );
       if (!mounted) {
@@ -300,7 +301,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     }
 
     if (_applied != null && _applied!.paginated != settings.paginated) {
-      scheduleMicrotask(controller.prepareReload);
+      scheduleMicrotask(
+        () => controller.prepareReload(scrolls: !settings.paginated),
+      );
     }
     _syncStyle(settings, palette);
     final cloth = ClothPalette.of(id: book.id, index: book.clothIndex);
@@ -422,6 +425,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       displaySettings: EpubDisplaySettings(
         flow: settings.paginated ? EpubFlow.paginated : EpubFlow.scrolled,
         snap: settings.paginated,
+        // Android'de paket, bu kapalıyken yatay parmak algılayıcısı kurar ve
+        // her parmak hareketini iptal eder; metin aşağı kaymaz. snap kapalı
+        // olduğundan başka etkisi yoktur.
+        useSnapAnimationAndroid: !settings.paginated,
         fontSize: settings.fontSize.round(),
         // foregroundColor verilmez: verilince paket yükleme sonunda temayı
         // customCss olmadan yeniden kaydedip okuma stilini siler. Metin

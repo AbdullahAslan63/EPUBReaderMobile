@@ -24,7 +24,7 @@ class AppSettings {
     this.themeMode = ThemeMode.system,
     this.readingTheme = ReadingTheme.auto,
     this.fontSize = 18,
-    this.paginated = true,
+    this.paginated = false,
     this.readingFont = ReadingFont.publisher,
     this.lineHeight = 1.5,
     this.margin = 20,
@@ -34,7 +34,8 @@ class AppSettings {
   });
 
   /// 1: tema sabit koyu varsayılandı. 2: varsayılan sistem.
-  static const schemaVersion = 2;
+  /// 3: okuma düzeni varsayılanı sayfadan dikey kaydırmaya geçti.
+  static const schemaVersion = 3;
 
   static const minLineHeight = 1.2;
   static const maxLineHeight = 2.2;
@@ -120,7 +121,9 @@ class AppSettings {
       themeMode: themeMode,
       readingTheme: readingTheme,
       fontSize: (map['fontSize'] as num?)?.toDouble() ?? 18,
-      paginated: map['paginated'] as bool? ?? true,
+      // Sürüm 3'ten önce sayfa düzeni varsayılandı; bilinçli seçimden ayırt
+      // edilemez.
+      paginated: version >= 3 && (map['paginated'] as bool? ?? false),
       readingFont: _byName(
         ReadingFont.values,
         map['readingFont'],

@@ -70,6 +70,28 @@ void main() {
     expect(settings.toMap().containsKey('converterBaseUrl'), isFalse);
   });
 
+  test('yeni kurulumda metin aşağı doğru kayar', () {
+    expect(const AppSettings().paginated, isFalse);
+    expect(AppSettings.fromMap(null).paginated, isFalse);
+  });
+
+  test('eski sayfa düzeni kaydırmaya geçer', () {
+    final settings = AppSettings.fromMap({
+      'schemaVersion': 2,
+      'themeMode': 'dark',
+      'paginated': true,
+    });
+    expect(settings.paginated, isFalse);
+    expect(settings.themeMode, ThemeMode.dark);
+  });
+
+  test('güncel sürümde seçilen sayfa düzeni korunur', () {
+    final loaded = AppSettings.fromMap(
+      const AppSettings(paginated: true).toMap(),
+    );
+    expect(loaded.paginated, isTrue);
+  });
+
   test('yeni kurulumda tema sistemi izler', () {
     final settings = AppSettings.fromMap(null);
     expect(settings.themeMode, ThemeMode.system);

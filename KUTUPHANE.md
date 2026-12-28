@@ -66,7 +66,7 @@ swap etmek yasaktır (bkz. AGENTS.md).
 - [x] `flutter_epub_viewer` entegrasyonu
 - [x] Metin boyutu (pinch + ayarlar menüsü)
 - [x] Koyu / açık / sepya okuma teması
-- [x] Paginated vs. kaydırmalı mod tercihi
+- [x] Varsayılan dikey, bölümler arası kesintisiz kaydırma; isteyene sayfa sayfa düzen
 - [x] TOC paneli, bölüme atlama, önceki yere dönme
 - [x] Kitap içi arama
 - [x] Yazı tipi (Literata, Atkinson Hyperlegible Next, yayıncının; Arapça Amiri), satır aralığı, kenar, hizalama

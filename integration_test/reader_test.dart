@@ -11,6 +11,7 @@ import 'package:epub_kutuphanesi/services/epub_import_service.dart';
 import 'package:epub_kutuphanesi/services/hive_boxes.dart';
 import 'package:epub_kutuphanesi/services/library_service.dart';
 import 'package:epub_kutuphanesi/services/reading_progress_service.dart';
+import 'package:epub_kutuphanesi/services/settings_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,6 +53,8 @@ void main() {
     );
     final book = await EpubImportService().importFromPath(source.path);
     await LibraryService().addBook(book);
+    // Önce isteğe bağlı sayfa düzeni, sonra varsayılan kaydırma denenir.
+    await SettingsService().saveSettings(const AppSettings(paginated: true));
 
     Future<void> until(
       bool Function() check,
@@ -217,6 +220,7 @@ void main() {
     final settings = container.read(appSettingsProvider.notifier);
     await settings.save(
       const AppSettings(
+        paginated: true,
         readingFont: ReadingFont.literata,
         readingTheme: ReadingTheme.sepia,
         fontSize: 26,
@@ -270,10 +274,52 @@ void main() {
     await until(() => reader().ready.value, 'kaydırma düzeni');
     await settle();
     expect(reader().position.value.chapterTitle, 'İkinci Bölüm');
-    await settings.change((s) => s.copyWith(paginated: true));
-    await settle(300);
-    await until(() => reader().ready.value, 'sayfa düzeni');
+
+    // Parmakla dikey kaydırma bölüm sınırında durmaz: metin sonraki bölüme
+    // akar, geri kaydırınca önceki bölüm başa sıçramadan gelir.
+    Future<void> swipeTo(String chapter, double dy) async {
+      for (var i = 0; i < 60; i++) {
+        if (reader().position.value.chapterTitle == chapter) return;
+        final before = reader().position.value.percent;
+        await tester.timedDragFrom(
+          at(0.5),
+          Offset(0, size.height * dy),
+          const Duration(milliseconds: 250),
+        );
+        // Yer, savrulma durunca bildirilir.
+        await settle(1100);
+        final moved = reader().position.value.percent - before;
+        expect(moved.abs(), lessThan(0.2), reason: 'kaydırırken sıçradı');
+      }
+      fail('Kaydırarak ulaşılamadı: $chapter');
+    }
+
+    await swipeTo('Üçüncü Bölüm', -0.4);
+    await swipeTo('Birinci Bölüm', 0.4);
+    await swipeTo('İkinci Bölüm', -0.4);
+
+    // Bölüme gidince ekranın üstünde o bölümün başı durur.
+    reader().goToChapter(reader().chapters.value[2]);
+    await until(
+      () => reader().position.value.chapterTitle == 'Üçüncü Bölüm',
+      'kaydırmada üçüncü bölüm',
+    );
     await settle(1200);
+    final top = await js(
+      'var m=rendition.manager;return m.views.all().find('
+      'v=>v.section.index===2).position().top-'
+      'm.container.getBoundingClientRect().top;',
+    );
+    expect((top! as num).abs(), lessThan(3), reason: 'bölüm başında değil');
+
+    // Arama sonucu, boşaltılmış komşu bölümde de bulunur.
+    reader().goToCfi(hits.last.cfi);
+    await until(
+      () => reader().position.value.chapterTitle == 'İkinci Bölüm',
+      'kaydırmada arama sonucu',
+    );
+    await settle(1200);
+    expect(await reader().pageExcerpt(), isNotEmpty);
 
     // Kapat; kayıt aynı CFI ile durur ve kitap oradan açılır.
     final last = reader().position.value;
