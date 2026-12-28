@@ -1,44 +1,46 @@
+import 'dart:io';
+
 import 'package:epub_kutuphanesi/app.dart';
 import 'package:epub_kutuphanesi/services/hive_boxes.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_flutter/hive_flutter.dart';
+import 'package:hive/hive.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
-class _FakePathProvider extends PathProviderPlatform {
-  @override
-  Future<String?> getApplicationDocumentsPath() async => '/tmp/epub_test_docs';
-
-  @override
-  Future<String?> getTemporaryPath() async => '/tmp/epub_test_tmp';
-
-  @override
-  Future<String?> getApplicationSupportPath() async => '/tmp/epub_test_support';
-
-  @override
-  Future<String?> getLibraryPath() async => '/tmp/epub_test_lib';
-}
+import 'support/fake_paths.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory dir;
 
   setUpAll(() async {
-    PathProviderPlatform.instance = _FakePathProvider();
-    Hive.init('/tmp/epub_kutuphanesi_widget_hive');
+    dir = await Directory.systemTemp.createTemp('kabuk_test_');
+    PathProviderPlatform.instance = FakePathProvider(dir.path);
+    Hive.init(dir.path);
     await HiveBoxes.openAll();
   });
 
   tearDownAll(() async {
     await Hive.deleteFromDisk();
+    if (dir.existsSync()) await dir.delete(recursive: true);
   });
 
-  testWidgets('Ana kabuk Kitaplık sekmesini gösterir', (tester) async {
-    await tester.pumpWidget(
-      const ProviderScope(child: EpubKutuphanesiApp()),
-    );
+  testWidgets('boş kitaplık açılır ve sistem temasını izler', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(const ProviderScope(child: EpubKutuphanesiApp()));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
     await tester.pumpAndSettle();
 
     expect(find.text('Kitaplık'), findsWidgets);
-    expect(find.text('Henüz kitap yok'), findsOneWidget);
+    expect(find.text('Rafınız boş'), findsOneWidget);
+    BuildContext context() => tester.element(find.text('Rafınız boş'));
+    expect(Theme.of(context()).brightness, Brightness.dark);
+
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    expect(Theme.of(context()).brightness, Brightness.light);
   });
 }

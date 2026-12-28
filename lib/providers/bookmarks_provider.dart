@@ -6,8 +6,8 @@ import 'services_provider.dart';
 
 final bookmarksProvider =
     AsyncNotifierProvider<BookmarksNotifier, List<Bookmark>>(
-  BookmarksNotifier.new,
-);
+      BookmarksNotifier.new,
+    );
 
 class BookmarksNotifier extends AsyncNotifier<List<Bookmark>> {
   @override
@@ -25,12 +25,16 @@ class BookmarksNotifier extends AsyncNotifier<List<Bookmark>> {
     required String bookId,
     required String cfi,
     String? note,
+    String? excerpt,
+    String? chapterTitle,
   }) async {
     final bookmark = Bookmark(
       id: const Uuid().v4(),
       bookId: bookId,
       cfi: cfi,
       note: note,
+      excerpt: excerpt,
+      chapterTitle: chapterTitle,
       createdAt: DateTime.now(),
     );
     await ref.read(bookmarkServiceProvider).add(bookmark);
@@ -39,6 +43,12 @@ class BookmarksNotifier extends AsyncNotifier<List<Bookmark>> {
 
   Future<void> deleteBookmark(String id) async {
     await ref.read(bookmarkServiceProvider).delete(id);
+    await refresh();
+  }
+
+  /// Kaydeder veya günceller (not düzenleme, silmeyi geri alma).
+  Future<void> put(Bookmark bookmark) async {
+    await ref.read(bookmarkServiceProvider).add(bookmark);
     await refresh();
   }
 }

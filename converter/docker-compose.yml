@@ -2,15 +2,25 @@ services:
   converter:
     build: .
     ports:
-      - "8080:8080"
+      - "${CONVERTER_BIND:-8080}:8080"
     environment:
       PORT: "8080"
       CONVERTER_API_KEY: ${CONVERTER_API_KEY:-}
       CONVERTER_DATA_DIR: /data
       OCR_LANGS: ${OCR_LANGS:-tur+eng}
       CONVERTER_JOB_TTL_HOURS: ${CONVERTER_JOB_TTL_HOURS:-24}
+      CONVERTER_PIPELINE: ${CONVERTER_PIPELINE:-legacy}
+      CONVERTER_WORKERS: ${CONVERTER_WORKERS:-0}
+      CONVERTER_UPLOADS_PER_HOUR: ${CONVERTER_UPLOADS_PER_HOUR:-60}
+      CONVERTER_ACTIVE_PER_IP: ${CONVERTER_ACTIVE_PER_IP:-20}
     volumes:
       - converter-data:/data
+    # Bozuk bir PDF sunucunun geri kalanını etkileyemesin.
+    mem_limit: ${CONVERTER_MEMORY:-6g}
+    pids_limit: 512
+    init: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID, KILL]
     restart: unless-stopped
 
 volumes:

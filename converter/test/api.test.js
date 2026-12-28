@@ -158,6 +158,7 @@ test('boru hattı hatası işi failed yapar', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'conv-fail-'));
   const jobs = createJobManager({
     root,
+    log: () => {},
     pipeline: async () => {
       throw new Error('ocr patladı');
     },
@@ -181,8 +182,15 @@ test('boru hattı hatası işi failed yapar', async () => {
         headers: { Authorization: 'Bearer secret' },
       });
       const body = await response.json();
-      return body.status === 'failed' && body.error.includes('ocr patladı');
+      return body.status === 'failed';
     });
+    // Ham komut çıktısı kullanıcıya gitmez.
+    const failed = await fetch(`${url}/v1/conversions/${id}`, {
+      headers: { Authorization: 'Bearer secret' },
+    });
+    const { error } = await failed.json();
+    assert.match(error, /beklenmeyen/);
+    assert.doesNotMatch(error, /patladı/);
     const epub = await fetch(`${url}/v1/conversions/${id}/epub`, {
       headers: { Authorization: 'Bearer secret' },
     });

@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "start": "node src/index.js",
-    "test": "node --test test/api.test.js"
+    "test": "node --test test/api.test.js test/jobs.test.js test/run.test.js test/worker.test.js",
+    "test:worker": "python3 -m unittest discover -s worker/tests"
   },
   "dependencies": {
     "express": "^4.21.2",

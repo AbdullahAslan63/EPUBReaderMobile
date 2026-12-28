@@ -5,7 +5,7 @@ import 'hive_boxes.dart';
 
 class SettingsService {
   SettingsService({Box? settingsBox})
-      : _settings = settingsBox ?? HiveBoxes.settingsBox;
+    : _settings = settingsBox ?? HiveBoxes.settingsBox;
 
   static const _key = 'app';
 

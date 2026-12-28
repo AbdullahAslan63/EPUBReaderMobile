@@ -1,0 +1,3 @@
+-r requirements.txt
+# Yalnızca testlerde PDF üretmek için (BSD).
+reportlab==5.2.0

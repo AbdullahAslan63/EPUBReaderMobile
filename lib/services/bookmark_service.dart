@@ -5,7 +5,7 @@ import 'hive_boxes.dart';
 
 class BookmarkService {
   BookmarkService({Box<Map>? bookmarksBox})
-      : _bookmarks = bookmarksBox ?? HiveBoxes.bookmarksBox;
+    : _bookmarks = bookmarksBox ?? HiveBoxes.bookmarksBox;
 
   final Box<Map> _bookmarks;
 

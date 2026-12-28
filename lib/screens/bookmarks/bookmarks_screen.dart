@@ -6,6 +6,7 @@ import '../../models/bookmark.dart';
 import '../../providers/bookmarks_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../widgets/app_page_header.dart';
+import '../../widgets/app_sheet.dart';
 import '../../widgets/book_cover.dart';
 import '../../widgets/empty_state.dart';
 import '../reader/reader_screen.dart';
@@ -15,78 +16,61 @@ class BookmarksScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bookmarksAsync = ref.watch(bookmarksProvider);
-    final booksAsync = ref.watch(booksProvider);
-
+    final marks = ref.watch(bookmarksProvider);
+    final books = {
+      for (final book in ref.watch(booksProvider).valueOrNull ?? <Book>[])
+        book.id: book,
+    };
     return Column(
       children: [
         const AppPageHeader(title: 'İşaretler'),
         Expanded(
-          child: bookmarksAsync.when(
-            data: (bookmarks) {
-              if (bookmarks.isEmpty) {
+          child: marks.when(
+            skipLoadingOnReload: true,
+            loading: () => const SizedBox.shrink(),
+            error: (_, _) => EmptyState(
+              title: 'İşaretler açılamadı',
+              message: 'İşaretleriniz cihazda duruyor. Yeniden deneyin.',
+              actionLabel: 'Yeniden dene',
+              onAction: () => ref.invalidate(bookmarksProvider),
+            ),
+            data: (all) {
+              final visible = all
+                  .where((mark) => books.containsKey(mark.bookId))
+                  .toList();
+              if (visible.isEmpty) {
                 return const EmptyState(
-                  icon: Icons.bookmark_border,
                   title: 'Henüz işaret yok',
                   message:
-                      'Okurken alt çubuktan işaret ekleyin. İşaretler CFI ile kaydedilir.',
+                      'Okurken sayfanın ortasına dokunup “İşaretle”yi seçin. '
+                      'Sayfanın ilk cümlesi ve notunuz burada görünür.',
                 );
               }
-
-              final books = {
-                for (final b in booksAsync.valueOrNull ?? <Book>[]) b.id: b,
-              };
-
+              // Kitap başlığı ve işaretler tek listede; uzun listede yalnızca
+              // görünen satırlar kurulur.
+              final rows = <Object>[];
               final grouped = <String, List<Bookmark>>{};
-              for (final bm in bookmarks) {
-                grouped.putIfAbsent(bm.bookId, () => []).add(bm);
+              for (final mark in visible) {
+                grouped.putIfAbsent(mark.bookId, () => []).add(mark);
               }
-
-              return ListView(
-                padding: const EdgeInsets.only(bottom: 24),
-                children: [
-                  for (final entry in grouped.entries) ...[
-                    _BookHeading(book: books[entry.key]),
-                    for (final bm in entry.value)
-                      Dismissible(
-                        key: ValueKey(bm.id),
-                        direction: DismissDirection.endToStart,
-                        background: Container(
-                          color: Theme.of(context).colorScheme.errorContainer,
-                          alignment: Alignment.centerRight,
-                          padding: const EdgeInsets.only(right: 20),
-                          child: Icon(
-                            Icons.delete_outline,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onErrorContainer,
-                          ),
-                        ),
-                        onDismissed: (_) {
-                          ref
-                              .read(bookmarksProvider.notifier)
-                              .deleteBookmark(bm.id);
-                        },
-                        child: _BookmarkRow(
-                          bookmark: bm,
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => ReaderScreen(
-                                  bookId: bm.bookId,
-                                  initialCfiOverride: bm.cfi,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                  ],
-                ],
+              grouped.forEach((id, items) {
+                rows.add(books[id]!);
+                rows.addAll(items);
+              });
+              return ListView.builder(
+                padding: const EdgeInsets.only(bottom: 32),
+                itemCount: rows.length,
+                itemBuilder: (context, index) => switch (rows[index]) {
+                  final Book book => _BookHeading(book: book),
+                  final Bookmark mark => _BookmarkRow(
+                    key: ValueKey(mark.id),
+                    mark: mark,
+                    book: books[mark.bookId]!,
+                  ),
+                  _ => const SizedBox.shrink(),
+                },
               );
             },
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Center(child: Text('İşaretler yüklenemedi: $e')),
           ),
         ),
       ],
@@ -97,39 +81,22 @@ class BookmarksScreen extends ConsumerWidget {
 class _BookHeading extends StatelessWidget {
   const _BookHeading({required this.book});
 
-  final Book? book;
+  final Book book;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 6),
       child: Row(
         children: [
-          if (book != null) ...[
-            BookCover(book: book!, width: 28, height: 40),
-            const SizedBox(width: 10),
-          ],
+          BookCover(book: book, width: 30, height: 44),
+          const SizedBox(width: 12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  book?.title ?? 'Bilinmeyen kitap',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                if (book != null && book!.author.isNotEmpty)
-                  Text(
-                    book!.author,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-              ],
+            child: Text(
+              book.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleLarge,
             ),
           ),
         ],
@@ -138,62 +105,142 @@ class _BookHeading extends StatelessWidget {
   }
 }
 
-class _BookmarkRow extends StatelessWidget {
-  const _BookmarkRow({required this.bookmark, required this.onTap});
+class _BookmarkRow extends ConsumerWidget {
+  const _BookmarkRow({super.key, required this.mark, required this.book});
 
-  final Bookmark bookmark;
-  final VoidCallback onTap;
+  final Bookmark mark;
+  final Book book;
+
+  void _open(BuildContext context) {
+    if (!book.isReady || book.fileMissing) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Kitabın dosyası yok. Kitaplıktan yeniden ekleyin.'),
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ReaderScreen(bookId: mark.bookId, initialCfiOverride: mark.cfi),
+      ),
+    );
+  }
+
+  Future<void> _edit(BuildContext context, WidgetRef ref) async {
+    final note = await showNoteSheet(
+      context,
+      title: 'Notu düzenle',
+      initial: mark.note ?? '',
+    );
+    if (note == null) return;
+    await ref
+        .read(bookmarksProvider.notifier)
+        .put(mark.copyWith(note: note.isEmpty ? null : note));
+  }
+
+  void _delete(BuildContext context, WidgetRef ref) {
+    final notifier = ref.read(bookmarksProvider.notifier);
+    notifier.deleteBookmark(mark.id);
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('İşaret silindi'),
+          persist: false,
+          action: SnackBarAction(
+            label: 'Geri al',
+            onPressed: () => notifier.put(mark),
+          ),
+        ),
+      );
+  }
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final note = bookmark.note?.trim();
-    final hasNote = note != null && note.isNotEmpty;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Icon(
-                Icons.bookmark_border,
-                size: 18,
-                color: scheme.onSurfaceVariant,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final note = mark.note?.trim() ?? '';
+    final excerpt = mark.excerpt?.trim() ?? '';
+    final place = [
+      if (mark.chapterTitle?.trim().isNotEmpty ?? false) mark.chapterTitle!,
+      _date(mark.createdAt),
+    ].join(', ');
+    return Dismissible(
+      key: ValueKey(mark.id),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        color: theme.colorScheme.errorContainer,
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 20),
+        child: const Icon(Icons.delete_outline),
+      ),
+      onDismissed: (_) => _delete(context, ref),
+      child: InkWell(
+        onTap: () => _open(context),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 8, 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (note.isNotEmpty)
+                      Text(note, style: theme.textTheme.titleMedium),
+                    if (excerpt.isNotEmpty)
+                      Text(
+                        excerpt,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyLarge!.copyWith(
+                          fontFamily: 'Literata',
+                        ),
+                      )
+                    else if (note.isEmpty)
+                      Text(
+                        'İşaretli sayfa',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    const SizedBox(height: 4),
+                    Text(place, style: theme.textTheme.bodySmall),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    hasNote ? note : 'İşaret',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyLarge,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _formatDate(bookmark.createdAt),
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: scheme.onSurfaceVariant.withValues(alpha: 0.8),
-                    ),
-                  ),
+              PopupMenuButton<bool>(
+                tooltip: 'İşaret seçenekleri',
+                onSelected: (edit) =>
+                    edit ? _edit(context, ref) : _delete(context, ref),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: true, child: Text('Notu düzenle')),
+                  PopupMenuItem(value: false, child: Text('İşareti sil')),
                 ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  String _formatDate(DateTime dt) {
-    return '${dt.day.toString().padLeft(2, '0')}.'
-        '${dt.month.toString().padLeft(2, '0')}.'
-        '${dt.year}';
+  static const _months = [
+    'Ocak',
+    'Şubat',
+    'Mart',
+    'Nisan',
+    'Mayıs',
+    'Haziran',
+    'Temmuz',
+    'Ağustos',
+    'Eylül',
+    'Ekim',
+    'Kasım',
+    'Aralık',
+  ];
+
+  static String _date(DateTime at) {
+    final year = at.year == DateTime.now().year ? '' : ' ${at.year}';
+    return '${at.day} ${_months[at.month - 1]}$year';
   }
 }

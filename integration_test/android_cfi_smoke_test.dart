@@ -6,11 +6,12 @@ import 'package:epub_kutuphanesi/services/hive_boxes.dart';
 import 'package:epub_kutuphanesi/services/library_service.dart';
 import 'package:epub_kutuphanesi/services/reading_progress_service.dart';
 import 'package:epub_kutuphanesi/utils/resume_cfi.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
+
+import '../test/support/epub_builder.dart';
 
 /// KUTUPHANE.md §9 Android smoke — ekle → CFI → Hive “kill” → aynı CFI.
 void main() {
@@ -23,8 +24,10 @@ void main() {
     final docs = await getApplicationDocumentsDirectory();
     final source = File('${docs.path}/smoke_source/minimal.epub');
     await source.parent.create(recursive: true);
-    final bytes = await rootBundle.load('test/fixtures/minimal.epub');
-    await source.writeAsBytes(bytes.buffer.asUint8List(), flush: true);
+    await source.writeAsBytes(
+      buildEpub(title: 'Smoke Test Kitabı'),
+      flush: true,
+    );
 
     final importService = EpubImportService();
     final library = LibraryService();
@@ -60,8 +63,7 @@ void main() {
     await Hive.initFlutter();
     await HiveBoxes.openAll();
 
-    final loadedProgress =
-        await ReadingProgressService().getProgress(book.id);
+    final loadedProgress = await ReadingProgressService().getProgress(book.id);
     final loadedBook = await LibraryService().getBook(book.id);
 
     expect(loadedProgress?.cfi, savedCfi);

@@ -55,57 +55,60 @@ void main() {
     }
   });
 
-  test('§9: geçerli EPUB kopyalanır; kill sonrası aynı CFI resume edilir', () async {
-    final importService = EpubImportService();
-    final library = LibraryService();
-    final progressService = ReadingProgressService();
+  test(
+    '§9: geçerli EPUB kopyalanır; kill sonrası aynı CFI resume edilir',
+    () async {
+      final importService = EpubImportService();
+      final library = LibraryService();
+      final progressService = ReadingProgressService();
 
-    // 1–2: ekle + metadata
-    final book = await importService.importFromPath(
-      fixturePath,
-      fallbackTitle: 'minimal.epub',
-    );
-    expect(book.title, 'Smoke Test Kitabı');
-    expect(book.author, 'Test Yazar');
-    expect(File(book.filePath).existsSync(), isTrue);
-    // Orijinal fixture yerinde kalır
-    expect(File(fixturePath).existsSync(), isTrue);
+      // 1–2: ekle + metadata
+      final book = await importService.importFromPath(
+        fixturePath,
+        fallbackTitle: 'minimal.epub',
+      );
+      expect(book.title, 'Smoke Test Kitabı');
+      expect(book.author, 'Test Yazar');
+      expect(File(book.filePath).existsSync(), isTrue);
+      // Orijinal fixture yerinde kalır
+      expect(File(fixturePath).existsSync(), isTrue);
 
-    await library.addBook(book);
+      await library.addBook(book);
 
-    // 4: konum kaydı (okuyucu debounce flush’ının eşleniği)
-    const savedCfi = 'epubcfi(/6/8!/4/2/2/2/1:0)';
-    await progressService.saveProgress(
-      ReadingProgress(
-        bookId: book.id,
-        cfi: savedCfi,
-        percent: 0.55,
-        updatedAt: DateTime.now(),
-      ),
-    );
-    await library.updateBook(
-      book.copyWith(lastCfi: savedCfi, progressPercent: 0.55),
-    );
+      // 4: konum kaydı (okuyucu debounce flush’ının eşleniği)
+      const savedCfi = 'epubcfi(/6/8!/4/2/2/2/1:0)';
+      await progressService.saveProgress(
+        ReadingProgress(
+          bookId: book.id,
+          cfi: savedCfi,
+          percent: 0.55,
+          updatedAt: DateTime.now(),
+        ),
+      );
+      await library.updateBook(
+        book.copyWith(lastCfi: savedCfi, progressPercent: 0.55),
+      );
 
-    // Kill simülasyonu: box’ları kapatıp yeniden aç
-    await Hive.close();
-    await HiveBoxes.openAll();
+      // Kill simülasyonu: box’ları kapatıp yeniden aç
+      await Hive.close();
+      await HiveBoxes.openAll();
 
-    final reopenedLibrary = LibraryService();
-    final reopenedProgress = ReadingProgressService();
-    final loadedBook = await reopenedLibrary.getBook(book.id);
-    final loadedProgress = await reopenedProgress.getProgress(book.id);
+      final reopenedLibrary = LibraryService();
+      final reopenedProgress = ReadingProgressService();
+      final loadedBook = await reopenedLibrary.getBook(book.id);
+      final loadedProgress = await reopenedProgress.getProgress(book.id);
 
-    expect(loadedProgress?.cfi, savedCfi);
-    expect(
-      resolveResumeCfi(
-        progressCfi: loadedProgress?.cfi,
-        bookLastCfi: loadedBook?.lastCfi,
-      ),
-      savedCfi,
-    );
-    expect(loadedBook?.progressPercent, 0.55);
-  });
+      expect(loadedProgress?.cfi, savedCfi);
+      expect(
+        resolveResumeCfi(
+          progressCfi: loadedProgress?.cfi,
+          bookLastCfi: loadedBook?.lastCfi,
+        ),
+        savedCfi,
+      );
+      expect(loadedBook?.progressPercent, 0.55);
+    },
+  );
 
   test('§9.5: bozuk EPUB yarım kayıt bırakmaz', () async {
     final bad = File('${tempDir.path}/bad.epub')

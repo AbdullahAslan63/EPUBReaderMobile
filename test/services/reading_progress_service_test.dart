@@ -52,7 +52,35 @@ void main() {
 
     final loaded = await service.getProgress('b1');
     expect(loaded?.cfi, 'epubcfi(/6/2)');
-    expect(loaded?.locationsJson, '["loc"]');
     expect(await service.getLocations('b1'), '["loc"]');
+  });
+
+  test('eski kayıttaki konumlar ilerleme kutusundan taşınır', () async {
+    await HiveBoxes.progressBox.put('b1', {
+      'bookId': 'b1',
+      'cfi': 'epubcfi(/6/2)',
+      'percent': 0.3,
+      'updatedAt': '2024-01-01T00:00:00.000',
+      'locationsJson': '["eski"]',
+    });
+    final service = ReadingProgressService();
+
+    expect(await service.getLocations('b1'), '["eski"]');
+    expect(
+      HiveBoxes.progressBox.get('b1')!.containsKey('locationsJson'),
+      isFalse,
+    );
+    expect((await service.getProgress('b1'))?.cfi, 'epubcfi(/6/2)');
+  });
+
+  test('dosya değişince CFI, konum ve okuma sırası unutulur', () async {
+    final service = ReadingProgressService();
+    await service.saveLocations('b1', '["loc"]');
+    await service.saveSpine('b1', ['a.xhtml']);
+    expect(await service.getSpine('b1'), ['a.xhtml']);
+    await service.forgetFile('b1');
+    expect(await service.getLocations('b1'), isNull);
+    expect(await service.getSpine('b1'), isNull);
+    expect(await service.getProgress('b1'), isNull);
   });
 }

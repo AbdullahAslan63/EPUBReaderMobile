@@ -22,7 +22,11 @@ yapıp EPUB döner; okuma yine yalnızca EPUB ve CFI ile, çevrimdışıdır.
 - **Metadata:** `epubx`
 - **Dosya:** `file_picker` + `path_provider`
 - **Lint:** AidatPanel ile uyumlu `analysis_options.yaml` (flutter_lints / strict)
-- **PDF dönüşümü:** `converter/` — Express, disk kuyruğu, ocrmypdf, Calibre.
+- **PDF dönüşümü:** `converter/` — Express, disk kuyruğu ve Python işçisi
+  (`converter/worker/`: pypdfium2, Tesseract, kendi düzen çözümü, EPUB 3 yazımı).
+  Eski ocrmypdf + Calibre hattı varsayılan ve yedektir; yeni hat
+  `CONVERTER_PIPELINE=worker` ile, `converter/bench/` ölçümünde öne geçince açılır.
+  AGPL kitaplık (PyMuPDF) eklemeyin.
   Adres `lib/config/converter_config.dart` içinde sabit; kullanıcıdan istenmez.
   Faz 4 senkronu değildir.
 - **v2 (ileride, kodlama):** Node.js/Express/Prisma/PostgreSQL + Firebase Auth
@@ -33,7 +37,7 @@ Riverpod↔Provider swap önermeyin.
 
 ## Kesin kurallar
 
-1. **Okuma yalnızca EPUB.** PDF yüklenince `converter/` (OCR + Calibre) EPUB üretir.
+1. **Okuma yalnızca EPUB.** PDF yüklenince `converter/` EPUB üretir.
    Uygulama içi PDF render paketi eklemeyin. Faz 4 sync / Firebase Auth eklemeyin.
 2. **Orijinal dosyayı taşımayın/silmeyin.** Seçilen dosya uygulama belge klasörüne
    **kopyalanır**. Orijinal silinse bile kütüphane kopyası kalmalı. PDF kopyası,
@@ -46,7 +50,7 @@ Riverpod↔Provider swap önermeyin.
 5. **Masaüstü ≠ mobil.** Webview farkları beklenir. Yeni okuma özelliğinde smoke test:
    Android + (Windows veya Linux); mümkünse iOS.
 6. **Çift tema:** Uygulama `ThemeMode` ile epub `displaySettings` ayrı ama senkron
-   yönetilir.
+   yönetilir. İkisinin de varsayılanı sistemdir ("Sisteme uy").
 7. **Import hata yolu:** Bozuk EPUB / kopyalama hatası → kullanıcıya Türkçe mesaj;
    yarım Hive kaydı veya yetim dosya bırakmayın. Kapak/metadata yoksa placeholder ile
    devam edin. PDF’te sunucu yoksa kayıt açmayın. Dönüşüm hatasında kayıt `failed`
@@ -58,6 +62,14 @@ Riverpod↔Provider swap önermeyin.
   katmanında, widget içinde değil.
 - UI string’leri v1’de Türkçe.
 - Commit yalnızca kullanıcı istediğinde; gizli dosya / `.env` commit edilmez.
+
+- Kitap dosyası yolları Hive'a **göreli** yazılır (`DocumentPaths`); iOS'ta mutlak yol
+  güncellemede bozulur.
+- Türkçe karşılaştırma ve arama `lib/utils/turkish_text.dart` ile yapılır;
+  `toLowerCase()` I/ı ve İ/i'yi yanlış çevirir.
+- Tasarım dili "Sırt ve Şiraze"dir: kitap bir sırt, ilerleme kurdele, seçim şiraze
+  bandıdır; vurgu rengi son okunan kitabın bezinden gelir. Renk ve ölçüler
+  `lib/theme/` belirteçlerinden alınır, widget içinde sabit renk yazılmaz.
 
 ## Test beklentisi
 
@@ -73,14 +85,18 @@ Riverpod↔Provider swap önermeyin.
 lib/
   models/         # Book, Bookmark, ReadingProgress
   services/       # EpubImportService, LibraryService, PdfConversionService, ReadingProgressService
-converter/        # PDF → EPUB (OCR + Calibre). Faz 4 senkronu değil.
+  utils/          # Türkçe metin, bölüm bulma, raf yerleşimi
   screens/
     library/      # Kitaplık
     reader/       # Okuma
     bookmarks/    # İşaretler
     settings/     # Ayarlar
-  widgets/
-  theme/
+  widgets/        # BookSpine, SirazeBand, RibbonProgress, sayfalar arası parçalar
+  theme/          # Belirteçler, cilt bezleri, okuma paletleri
+converter/        # PDF → EPUB servisi. Faz 4 senkronu değil.
+  src/            # Express, kuyruk, hatların yönetimi
+  worker/         # Python işçisi ve testleri
+  bench/          # Eski ve yeni hattın karşılaştırması
 ```
 
 ## Yapılmaması gerekenler

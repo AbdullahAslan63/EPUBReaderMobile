@@ -48,3 +48,9 @@ app.*.map.json
 converter/node_modules/
 converter/data/
 converter/.env
+converter/bench/golden/
+converter/bench/out/
+__pycache__/
+
+# Görsel testlerin fark dosyaları
+test/**/failures/

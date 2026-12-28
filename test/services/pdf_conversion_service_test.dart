@@ -36,6 +36,13 @@ class _FakeConverter {
   var mode = _ServerMode.success;
   var posts = 0;
   var polls = 0;
+  var deletes = 0;
+
+  /// Bu kadar durum sorusu 503 ile yanıtlanır.
+  var outages = 0;
+
+  /// Sunucunun unuttuğu iş numaraları.
+  final gone = <String>{};
   HttpServer? _server;
 
   Future<String> start() async {
@@ -61,6 +68,24 @@ class _FakeConverter {
         await request.response.close();
         return;
       }
+      if (request.method == 'DELETE') {
+        deletes += 1;
+        request.response.statusCode = 204;
+        await request.response.close();
+        return;
+      }
+      if (gone.any(path.contains)) {
+        request.response.statusCode = 404;
+        request.response.write(jsonEncode({'error': 'İş bulunamadı.'}));
+        await request.response.close();
+        return;
+      }
+      if (outages > 0) {
+        outages -= 1;
+        request.response.statusCode = 503;
+        await request.response.close();
+        return;
+      }
       if (request.method == 'GET' && path == '/v1/conversions/job-1/epub') {
         request.response.statusCode = 200;
         request.response.add(
@@ -80,6 +105,8 @@ class _FakeConverter {
             'id': 'job-1',
             'status': status,
             'error': status == 'failed' ? 'OCR başarısız.' : null,
+            'progress': {'stage': status, 'page': polls, 'total': 4},
+            'quality': {'reviewPages': 3},
           }),
         );
         await request.response.close();
@@ -319,4 +346,69 @@ void main() {
       expect(converter.posts, 0);
     },
   );
+
+  Future<(Book?, _FakeConverter, List<ConversionProgress>)> run(
+    void Function(_FakeConverter converter) prepare, {
+    String? jobId,
+    int maxOfflineAttempts = 40,
+  }) async {
+    final converter = _FakeConverter(epubBytes);
+    prepare(converter);
+    final base = await converter.start();
+    final api = HttpConversionApi();
+    addTearDown(api.close);
+    addTearDown(converter.close);
+    final library = LibraryService();
+    final book = stagedPdf().copyWith(conversionJobId: jobId);
+    await library.addBook(book);
+    final seen = <ConversionProgress>[];
+    await PdfConversionService(
+      library: library,
+      epubImport: EpubImportService(),
+      api: api,
+      pollInterval: const Duration(milliseconds: 5),
+      maxPollInterval: const Duration(milliseconds: 10),
+      maxOfflineAttempts: maxOfflineAttempts,
+    ).convert(
+      book,
+      baseUrl: base,
+      onProgress: (progress) {
+        if (progress != null) seen.add(progress);
+      },
+    );
+    return (await library.getBook(book.id), converter, seen);
+  }
+
+  test('geçici sunucu hatası işi düşürmez, PDF yeniden yüklenmez', () async {
+    final (saved, converter, seen) = await run((c) => c.outages = 3);
+    expect(saved!.isReady, isTrue);
+    expect(converter.posts, 1);
+    expect(seen.any((step) => step.offline), isTrue);
+  });
+
+  test('bağlantı hiç dönmezse iş numarası saklı kalır', () async {
+    final (saved, _, _) = await run(
+      (c) => c.outages = 1000,
+      maxOfflineAttempts: 3,
+    );
+    expect(saved!.isFailed, isTrue);
+    expect(saved.conversionJobId, 'job-1');
+    expect(File(saved.localSourcePath!).existsSync(), isTrue);
+  });
+
+  test('sunucu işi unuttuysa PDF bir kez yeniden yüklenir', () async {
+    final (saved, converter, _) = await run(
+      (c) => c.gone.add('eski-is'),
+      jobId: 'eski-is',
+    );
+    expect(saved!.isReady, isTrue);
+    expect(converter.posts, 1);
+  });
+
+  test('sayfa ilerlemesi ve kalite notu kitaba ulaşır', () async {
+    final (saved, converter, seen) = await run((_) {});
+    expect(seen.map((step) => step.label), contains('Metin okunuyor, 1 / 4'));
+    expect(saved!.reviewPages, 3);
+    expect(converter.deletes, 1);
+  });
 }

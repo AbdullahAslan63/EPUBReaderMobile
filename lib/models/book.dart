@@ -17,11 +17,19 @@ class Book {
     this.conversionJobId,
     this.localSourcePath,
     this.conversionError,
+    this.clothIndex,
+    this.textLength,
+    this.contentHash,
+    this.reviewPages = 0,
+    this.fileMissing = false,
   });
 
   final String id;
   final String title;
   final String author;
+
+  /// Bellekte mutlak yol; Hive'da belge klasörüne göreli saklanır
+  /// (bkz. LibraryService).
   final String filePath;
   final String? coverImagePath;
   final DateTime addedAt;
@@ -33,7 +41,24 @@ class Book {
   final String? localSourcePath;
   final String? conversionError;
 
+  /// Kapaktan eşlenen cilt bezi; yoksa kimlikten türetilir.
+  final int? clothIndex;
+
+  /// Metin dosyalarının bayt toplamı; sırt kalınlığını belirler.
+  final int? textLength;
+
+  /// Yinelenen kitabı fark etmek için EPUB içeriğinin SHA-256 özeti.
+  final String? contentHash;
+
+  /// Dönüşümde düşük güvenle okunan sayfa sayısı.
+  final int reviewPages;
+
+  /// Kalıcı değildir; kitaplık yüklenirken bir kez denetlenir.
+  final bool fileMissing;
+
   bool get isConverting => conversionStatus == ConversionStatus.converting;
+
+  bool get isFailed => conversionStatus == ConversionStatus.failed;
 
   bool get isReady =>
       conversionStatus == ConversionStatus.ready && filePath.isNotEmpty;
@@ -43,38 +68,45 @@ class Book {
     String? title,
     String? author,
     String? filePath,
-    String? coverImagePath,
+    Object? coverImagePath = _unset,
     DateTime? addedAt,
     DateTime? lastOpenedAt,
-    String? lastCfi,
+    Object? lastCfi = _unset,
     double? progressPercent,
     ConversionStatus? conversionStatus,
     Object? conversionJobId = _unset,
     Object? localSourcePath = _unset,
     Object? conversionError = _unset,
+    int? clothIndex,
+    int? textLength,
+    String? contentHash,
+    int? reviewPages,
+    bool? fileMissing,
   }) {
     return Book(
       id: id ?? this.id,
       title: title ?? this.title,
       author: author ?? this.author,
       filePath: filePath ?? this.filePath,
-      coverImagePath: coverImagePath ?? this.coverImagePath,
+      coverImagePath: _pick(coverImagePath, this.coverImagePath),
       addedAt: addedAt ?? this.addedAt,
       lastOpenedAt: lastOpenedAt ?? this.lastOpenedAt,
-      lastCfi: lastCfi ?? this.lastCfi,
+      lastCfi: _pick(lastCfi, this.lastCfi),
       progressPercent: progressPercent ?? this.progressPercent,
       conversionStatus: conversionStatus ?? this.conversionStatus,
-      conversionJobId: conversionJobId == _unset
-          ? this.conversionJobId
-          : conversionJobId as String?,
-      localSourcePath: localSourcePath == _unset
-          ? this.localSourcePath
-          : localSourcePath as String?,
-      conversionError: conversionError == _unset
-          ? this.conversionError
-          : conversionError as String?,
+      conversionJobId: _pick(conversionJobId, this.conversionJobId),
+      localSourcePath: _pick(localSourcePath, this.localSourcePath),
+      conversionError: _pick(conversionError, this.conversionError),
+      clothIndex: clothIndex ?? this.clothIndex,
+      textLength: textLength ?? this.textLength,
+      contentHash: contentHash ?? this.contentHash,
+      reviewPages: reviewPages ?? this.reviewPages,
+      fileMissing: fileMissing ?? this.fileMissing,
     );
   }
+
+  static String? _pick(Object? next, String? current) =>
+      identical(next, _unset) ? current : next as String?;
 
   Map<String, dynamic> toMap() {
     return {
@@ -91,6 +123,10 @@ class Book {
       'conversionJobId': conversionJobId,
       'localSourcePath': localSourcePath,
       'conversionError': conversionError,
+      'clothIndex': clothIndex,
+      'textLength': textLength,
+      'contentHash': contentHash,
+      'reviewPages': reviewPages,
     };
   }
 
@@ -111,6 +147,10 @@ class Book {
       conversionJobId: map['conversionJobId'] as String?,
       localSourcePath: map['localSourcePath'] as String?,
       conversionError: map['conversionError'] as String?,
+      clothIndex: (map['clothIndex'] as num?)?.toInt(),
+      textLength: (map['textLength'] as num?)?.toInt(),
+      contentHash: map['contentHash'] as String?,
+      reviewPages: (map['reviewPages'] as num?)?.toInt() ?? 0,
     );
   }
 

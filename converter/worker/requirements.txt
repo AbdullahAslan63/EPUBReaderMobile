@@ -1,0 +1,4 @@
+# pypdfium2: Apache-2.0 / BSD-3. AGPL olan PyMuPDF bilerek kullanılmaz.
+pypdfium2==5.16.1
+numpy==2.4.6
+pillow==13.0.0

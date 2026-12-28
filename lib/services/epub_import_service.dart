@@ -1,13 +1,13 @@
 import 'dart:io';
 
-import 'package:epubx/epubx.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/book.dart';
+import 'epub_inspector.dart';
+import 'reading_progress_service.dart';
 
 /// Kullanıcıya gösterilecek import hataları.
 class EpubImportException implements Exception {
@@ -20,34 +20,48 @@ class EpubImportException implements Exception {
 
 /// EPUB seçimi, PDF kopyalama ve metadata.
 class EpubImportService {
-  EpubImportService({Uuid? uuid}) : _uuid = uuid ?? const Uuid();
+  EpubImportService({Uuid? uuid, ReadingProgressService? progress})
+    : _uuid = uuid ?? const Uuid(),
+      _progress = progress ?? ReadingProgressService();
 
   final Uuid _uuid;
+  final ReadingProgressService _progress;
 
   static const allowedExtensions = ['epub', 'pdf'];
 
-  /// Picker iptalinde `null`. Başarıda Hive’a yazılmamış [Book] döner.
-  /// PDF ise durum `converting` olur; EPUB ise metadata okunmuş hazır kitap.
-  Future<Book?> importFromPicker() async {
+  /// Dosya seçtirir; iptalde boş liste döner.
+  Future<List<PlatformFile>> pickFiles({bool multiple = true}) async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: allowedExtensions,
+      allowMultiple: multiple,
       withData: false,
     );
-    if (result == null || result.files.isEmpty) return null;
+    return result?.files ?? const [];
+  }
 
-    final picked = result.files.single;
-    final sourcePath = picked.path;
-    if (sourcePath == null) {
+  /// Seçilen dosyayı kopyalar. Hive’a yazılmamış [Book] döner:
+  /// PDF ise `converting`, EPUB ise metadata okunmuş hazır kitap.
+  Future<Book> importPicked(PlatformFile picked, {Book? replacing}) async {
+    final path = picked.path;
+    if (path == null) {
       throw const EpubImportException(
         'Dosya yolu alınamadı. Lütfen başka bir konumdan tekrar deneyin.',
       );
     }
-
-    if (_isPdf(sourcePath)) {
-      return stagePdfCopy(sourcePath, fallbackTitle: picked.name);
+    if (isPdf(path)) {
+      return stagePdfCopy(
+        path,
+        fallbackTitle: picked.name,
+        existingId: replacing?.id,
+        addedAt: replacing?.addedAt,
+      );
     }
-    return importFromPath(sourcePath, fallbackTitle: picked.name);
+    return importFromPath(
+      path,
+      fallbackTitle: picked.name,
+      existingId: replacing?.id,
+    );
   }
 
   /// Test ve yeniden-ekleme için yol üzerinden EPUB import.
@@ -136,15 +150,18 @@ class EpubImportService {
   }
 
   /// İndirilmiş EPUB’dan metadata okur. Geçersizse dosyayı siler.
+  /// Dosya değiştiği için eski CFI bırakılır, yüzde korunur.
   Future<Book> describeCopiedEpub(Book book, String epubPath) async {
     try {
-      return await _bookFromEpubFile(
+      final described = await _bookFromEpubFile(
         id: book.id,
         epubPath: epubPath,
         fallbackTitle: book.title,
         addedAt: book.addedAt,
+        titleIsReliable: false,
+      );
+      return described.copyWith(
         lastOpenedAt: book.lastOpenedAt,
-        lastCfi: book.lastCfi,
         progressPercent: book.progressPercent,
       );
     } catch (e) {
@@ -158,7 +175,15 @@ class EpubImportService {
 
   Future<void> discardStagedFile(String? path) => _safeDeletePath(path);
 
-  bool _isPdf(String sourcePath) =>
+  /// Kitaplığa eklenmeyecek kopyayı (ör. yinelenen kitap) geri alır.
+  Future<void> discardImport(Book book) async {
+    await _progress.forgetFile(book.id);
+    await _safeDeletePath(book.filePath);
+    await _safeDeletePath(book.coverImagePath);
+    await _safeDeletePath(book.localSourcePath);
+  }
+
+  static bool isPdf(String sourcePath) =>
       p.extension(sourcePath).toLowerCase() == '.pdf';
 
   Future<Book> _bookFromEpubFile({
@@ -166,53 +191,80 @@ class EpubImportService {
     required String epubPath,
     required String fallbackTitle,
     required DateTime addedAt,
-    DateTime? lastOpenedAt,
-    String? lastCfi,
-    double progressPercent = 0,
+    bool titleIsReliable = true,
   }) async {
-    final dest = File(epubPath);
-    final EpubBook epub;
+    final EpubInspection info;
     try {
-      final bytes = await dest.readAsBytes();
-      epub = await EpubReader.readBook(bytes);
+      info = await EpubInspector.inspect(epubPath);
     } catch (_) {
       throw const EpubImportException(
         'Bu dosya geçerli bir EPUB değil veya bozulmuş.',
       );
     }
 
-    final title =
-        _nonEmpty(epub.Title) ??
-        p.basenameWithoutExtension(fallbackTitle).replaceAll('_', ' ');
-    final author = _nonEmpty(epub.Author) ?? 'Bilinmeyen';
-
     String? coverPath;
-    final coverImage = epub.CoverImage;
-    if (coverImage != null) {
+    final cover = info.coverJpg;
+    if (cover != null) {
       try {
         final docs = await getApplicationDocumentsDirectory();
         final coversDir = Directory(p.join(docs.path, 'covers'));
         await coversDir.create(recursive: true);
-        final jpg = img.encodeJpg(coverImage, quality: 85);
         coverPath = p.join(coversDir.path, '$id.jpg');
-        await File(coverPath).writeAsBytes(jpg, flush: true);
+        await File(coverPath).writeAsBytes(cover, flush: true);
       } catch (_) {
         coverPath = null;
       }
     }
 
+    await _progress.forgetFile(id);
+    await _progress.saveSpine(id, info.spine);
+
+    var title = _nonEmpty(info.title);
+    var author = _nonEmpty(info.author);
+    // Araçların boş alana yazdığı sözcükler ad sayılmaz.
+    if (_isFiller(title)) title = null;
+    if (_isFiller(author)) author = null;
+    if (!titleIsReliable) {
+      if (_isConverterTitle(title)) title = null;
+      if (_isConverterTitle(author)) author = null;
+    }
     return Book(
       id: id,
-      title: title,
-      author: author,
+      title: title ?? _titleFromFileName(fallbackTitle),
+      author: author ?? 'Bilinmeyen',
       filePath: epubPath,
       coverImagePath: coverPath,
       addedAt: addedAt,
-      lastOpenedAt: lastOpenedAt,
-      lastCfi: lastCfi,
-      progressPercent: progressPercent,
+      clothIndex: info.clothIndex,
+      textLength: info.textLength,
+      contentHash: info.contentHash,
     );
   }
+
+  static String _titleFromFileName(String name) {
+    final base = name.toLowerCase().endsWith('.epub')
+        ? p.basenameWithoutExtension(name)
+        : name;
+    final title = base.replaceAll('_', ' ').trim();
+    return title.isEmpty ? 'Bilinmeyen' : title;
+  }
+
+  static bool _isFiller(String? value) => const {
+    'unknown',
+    'anonymous',
+    'untitled',
+    'adsız kitap',
+  }.contains(value?.toLowerCase());
+
+  /// PDF'te başlık yoksa dönüştürücü ara dosyanın adını ("ocr") yazıyor.
+  static bool _isConverterTitle(String? title) => const {
+    'ocr',
+    'input',
+    'out',
+    'unknown',
+    'untitled',
+    'bilinmeyen',
+  }.contains(title?.toLowerCase());
 
   String? _nonEmpty(String? value) {
     if (value == null) return null;

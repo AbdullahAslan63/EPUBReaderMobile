@@ -1,0 +1,4 @@
+tags:
+  # Ekran görüntüsü testleri. Güncellemek için:
+  # flutter test --update-goldens test/visual
+  visual:

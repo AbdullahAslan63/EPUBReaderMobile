@@ -16,40 +16,24 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
     return ref.read(settingsServiceProvider).getSettings();
   }
 
-  Future<void> _persist(AppSettings settings) async {
+  AppSettings get _current => state.valueOrNull ?? const AppSettings();
+
+  /// Ekranda hemen gösterir, diske yazmaz (kaydırıcı sürüklenirken).
+  void preview(AppSettings settings) {
     state = AsyncData(settings);
-    await ref.read(settingsServiceProvider).saveSettings(settings);
   }
 
-  Future<void> setDarkTheme(bool enabled) async {
-    final current = state.valueOrNull ?? const AppSettings();
-    final mode = enabled ? ThemeMode.dark : ThemeMode.light;
-    var next = current.copyWith(themeMode: mode);
-    // Uygulama teması ile okuma teması senkron (özel okuma temalarını koru).
-    final preserveReading =
-        current.readingTheme == ReadingTheme.sepia ||
-        current.readingTheme == ReadingTheme.softDark;
-    if (!preserveReading) {
-      next = next.copyWith(
-        readingTheme: enabled ? ReadingTheme.dark : ReadingTheme.light,
-      );
-    }
-    await _persist(next);
+  Future<void> save(AppSettings settings) async {
+    final next = settings.copyWith(
+      fontSize: FontSizeLimits.clamp(settings.fontSize),
+    );
+    state = AsyncData(next);
+    await ref.read(settingsServiceProvider).saveSettings(next);
   }
 
-  Future<void> setReadingTheme(ReadingTheme theme) async {
-    final current = state.valueOrNull ?? const AppSettings();
-    await _persist(current.copyWith(readingTheme: theme));
-  }
+  Future<void> change(AppSettings Function(AppSettings current) update) =>
+      save(update(_current));
 
-  Future<void> setFontSize(double size) async {
-    final current = state.valueOrNull ?? const AppSettings();
-    final clamped = FontSizeLimits.clamp(size);
-    await _persist(current.copyWith(fontSize: clamped));
-  }
-
-  Future<void> setPaginated(bool paginated) async {
-    final current = state.valueOrNull ?? const AppSettings();
-    await _persist(current.copyWith(paginated: paginated));
-  }
+  Future<void> setThemeMode(ThemeMode mode) =>
+      change((current) => current.copyWith(themeMode: mode));
 }

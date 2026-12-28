@@ -2,3 +2,7 @@ node_modules
 data
 .env
 test
+worker/tests
+**/__pycache__
+bench/golden
+bench/out

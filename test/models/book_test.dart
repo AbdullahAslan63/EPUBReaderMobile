@@ -63,9 +63,31 @@ void main() {
     });
 
     expect(settings.readingTheme, ReadingTheme.sepia);
-    expect(settings.themeMode, ThemeMode.dark);
+    // Eski varsayılan koyuydu; bilinçli seçimden ayırt edilemez.
+    expect(settings.themeMode, ThemeMode.system);
     expect(settings.fontSize, 20);
     expect(settings.paginated, isFalse);
     expect(settings.toMap().containsKey('converterBaseUrl'), isFalse);
+  });
+
+  test('yeni kurulumda tema sistemi izler', () {
+    final settings = AppSettings.fromMap(null);
+    expect(settings.themeMode, ThemeMode.system);
+    expect(settings.readingTheme, ReadingTheme.auto);
+  });
+
+  test('eskiden elle seçilen açık tema korunur', () {
+    final settings = AppSettings.fromMap({'themeMode': 'light'});
+    expect(settings.themeMode, ThemeMode.light);
+  });
+
+  test('güncel sürümde seçilen koyu tema geri alınmaz', () {
+    const chosen = AppSettings(
+      themeMode: ThemeMode.dark,
+      readingTheme: ReadingTheme.dark,
+    );
+    final loaded = AppSettings.fromMap(chosen.toMap());
+    expect(loaded.themeMode, ThemeMode.dark);
+    expect(loaded.readingTheme, ReadingTheme.dark);
   });
 }

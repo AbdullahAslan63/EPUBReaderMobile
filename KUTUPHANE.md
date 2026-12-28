@@ -4,11 +4,12 @@
 
 Risale-i Nur Kütüphanesi tarzı esnek, konforlu bir okuma deneyimi sunan kişisel
 kütüphane. Kullanıcı hazır EPUB yükler; PDF seçerse dosya `converter/` servisinde
-OCR’dan geçip EPUB’a dönüşür ve okuyucu yalnızca bu EPUB’u açar. Koyu tema,
-ayarlanabilir metin boyutu, kaldığın yerden devam etme ve işaretler EPUB üzerinden
+OCR’dan geçip EPUB’a dönüşür ve okuyucu yalnızca bu EPUB’u açar. Sistem teması,
+ayarlanabilir metin, kaldığın yerden devam etme ve işaretler EPUB üzerinden
 çalışır.
 
-PDF dönüşümü metni yeniden akıtır. Sütun, dipnot ve sayfa düzeni birebir korunmaz.
+PDF dönüşümü metni yeniden akıtır: sütunlar okuma sırasına konur, dipnotlar bağlanır,
+sayfa düzeni birebir korunmaz. Okunamayan sayfa görüntü olarak eklenir.
 Taranmış sayfalarda sonuç, tarama kalitesine bağlıdır. Uygulama içi PDF görüntüleyici
 yoktur.
 
@@ -55,16 +56,21 @@ swap etmek yasaktır (bkz. AGENTS.md).
 - [x] PDF: kayıt hemen `converting`; OCR + EPUB dönüşümü arka planda, kütüphane kilitlenmez
 - [x] `epubx` ile metadata: başlık, yazar, kapak görseli (PDF’te indirme bitince)
 - [x] Kapak yoksa / metadata eksikse anlamlı placeholder (dosya adı veya “Bilinmeyen”)
-- [x] Kitaplık: kapak görselli grid/liste
-- [x] Kitap silme (kopyalanmış dosya + Hive kaydı)
-- [x] Başlığa göre arama/filtreleme
+- [x] Kitaplık: raf (sırtlar), kapaklı ızgara, liste; tercih saklanır
+- [x] Sıralama, çoklu ekleme, yinelenen kitabı fark etme, başlık/yazar düzenleme
+- [x] Dönüşümde sayfa ilerlemesi ve kontrol edilmesi önerilen sayfa sayısı
+- [x] Kitap silme (kopyalanmış dosya + Hive kaydı), “Geri al” ile
+- [x] Başlık ve yazara göre arama (Türkçe harf farkları gözetilmeden)
 
 ### 4.2 Okuma ekranı
 - [x] `flutter_epub_viewer` entegrasyonu
 - [x] Metin boyutu (pinch + ayarlar menüsü)
 - [x] Koyu / açık / sepya okuma teması
 - [x] Paginated vs. kaydırmalı mod tercihi
-- [x] TOC paneli, bölüme atlama
+- [x] TOC paneli, bölüme atlama, önceki yere dönme
+- [x] Kitap içi arama
+- [x] Yazı tipi (Literata, Atkinson Hyperlegible Next, yayıncının; Arapça Amiri), satır aralığı, kenar, hizalama
+- [x] Kenara dokunarak sayfa çevirme, dipnotu panelde açma, ekranı açık tutma
 
 ### 4.3 Kaldığın yerden devam etme
 - [x] `onRelocated` → CFI kaydı (debounce; her scroll event’inde yazma)
@@ -77,9 +83,9 @@ swap etmek yasaktır (bkz. AGENTS.md).
 - [x] İşaretler listesi → tıklanınca ilgili CFI’ye gitme
 
 ### 4.5 Ayarlar
-- [x] Uygulama teması (sistem / koyu / açık)
+- [x] Uygulama teması (sistem / koyu / açık); varsayılan **sistem**
 - [x] Varsayılan okuma teması ve font boyutu
-- [ ] Yazı tipi seçimi → v1.1’e ertelenebilir
+- [x] Yazı tipi seçimi
 
 ## 5. Veri modeli
 
@@ -98,14 +104,22 @@ Book
 - conversionJobId    // nullable; sunucu işi, uygulama yeniden açılınca poll
 - localSourcePath    // nullable; dönüşüm bitene kadar yerel PDF kopyası
 - conversionError    // nullable; başarısız dönüşümün Türkçe nedeni
+- clothIndex         // nullable; kapaktan eşlenen cilt bezi
+- textLength         // nullable; sırt kalınlığı
+- contentHash        // nullable; yinelenen kitabı fark etmek için
+- reviewPages        // dönüşümde düşük güvenle okunan sayfa sayısı
 
 Bookmark
 - id
 - bookId
 - cfi
 - note (opsiyonel)
+- excerpt, chapterTitle // nullable; işaretlenen sayfanın cümlesi ve bölümü
 - createdAt
 ```
+
+Dosya yolları belge klasörüne **göreli** saklanır. epub.js konum haritası
+(`locationsJson`) ayrı kutudadır; dosya değişince silinir.
 
 Okuma konumu ve işaretler için **CFI tek doğruluk kaynağıdır**; sayfa numarasına
 güvenilmez.
@@ -126,7 +140,7 @@ güvenilmez.
 ## 7. Non-functional (v1 hedefleri)
 
 - EPUB ekleme ve okuma **çevrimdışı**. PDF dönüşümü uygulama içindeki sabit sunucuya gider (`ConverterConfig`); dönüşmüş kitabın okuması yine çevrimdışıdır. Kullanıcıdan adres/anahtar istenmez.
-- Dönüştürme servisi `converter/` (Express, disk kuyruğu, `ocrmypdf --skip-text`, Calibre `ebook-convert`). `CONVERTER_API_KEY` boşsa uçlar açık; doluysa Bearer zorunlu. Çalıştırma: `converter/.env.example` → `.env`, sonra `docker compose up --build` veya VPS’te `epub-converter` systemd birimi. OCR dilleri `tur+eng`.
+- Dönüştürme servisi `converter/`: Express, disk kuyruğu ve iki hat. Varsayılan hat `ocrmypdf` + Calibre'dir; `CONVERTER_PIPELINE=worker` ile sayfa düzenini anlayan Python işçisi açılır (`converter/README.md`). `CONVERTER_API_KEY` boşsa uçlar açık, doluysa Bearer zorunludur; her durumda IP başına sınır vardır. VPS’te `epub-converter` systemd birimi çalışır.
 - Faz 4 çoklu cihaz senkronu ve Firebase Auth bu servisin kapsamında değildir.
 - İlerleme kaydı UI’yi kilitlemez (debounce’lu arka plan yazımı).
 - Büyük EPUB’larda ilk açılış yavaş olabilir; crash / ANR olmamalı.
@@ -167,7 +181,6 @@ Aşağıdakilerin **hepsi** sağlanmadan Faz 1 tamamlanmış sayılmaz:
 
 ## 10. Bilinçli ertelemeler
 
-- Yazı tipi seçimi → v1.1 adayı
 - Lugat → ilerideki sürüm
 - Uygulama içi PDF görüntüleyici yok; PDF yalnızca sunucuda EPUB’a çevrilir
 - Çoklu cihaz sync → Faz 4 (v2)
