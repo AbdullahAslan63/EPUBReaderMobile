@@ -3,11 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/book.dart';
 import '../../providers/library_provider.dart';
+import '../../services/book_share_service.dart';
 import '../../widgets/app_sheet.dart';
 import '../../widgets/book_cover.dart';
 import 'book_rows.dart';
 
-enum BookAction { open, edit, delete }
+enum BookAction { open, share, edit, delete }
 
 Future<BookAction?> showBookDetails(BuildContext context, Book book) =>
     showAppSheet<BookAction>(
@@ -78,6 +79,11 @@ class _BookDetails extends ConsumerWidget {
                     ? 'Okumayı sürdür'
                     : 'Oku',
               ),
+            ),
+          if (book.isReady && !book.fileMissing && BookShareService.supported)
+            TextButton(
+              onPressed: () => choose(BookAction.share),
+              child: const Text('Kitabı paylaş'),
             ),
           TextButton(
             onPressed: () => choose(BookAction.edit),

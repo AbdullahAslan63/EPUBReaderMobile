@@ -7,8 +7,11 @@ import '../../models/app_settings.dart';
 import '../../models/book.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/navigation_provider.dart';
+import '../../providers/services_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../services/book_share_service.dart';
 import '../../services/epub_import_service.dart';
+import '../../services/opened_files_service.dart';
 import '../../widgets/app_page_header.dart';
 import '../../widgets/app_sheet.dart';
 import '../../widgets/empty_state.dart';
@@ -28,10 +31,22 @@ class LibraryScreen extends ConsumerStatefulWidget {
 
 class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   var _importing = false;
+  var _receiving = false;
   final _searchController = TextEditingController();
+  late final OpenedFilesService _openedFiles;
+
+  @override
+  void initState() {
+    super.initState();
+    _openedFiles = ref.read(openedFilesServiceProvider)
+      ..listen(() => unawaited(_receive()));
+    // Uygulama bir dosyayla açılmış olabilir.
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_receive()));
+  }
 
   @override
   void dispose() {
+    _openedFiles.listen(null);
     _searchController.dispose();
     super.dispose();
   }
@@ -52,6 +67,56 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       _say('Kitap eklenemedi. Dosyayı başka bir klasörden deneyin.');
     } finally {
       if (mounted) setState(() => _importing = false);
+    }
+  }
+
+  /// Başka uygulamadan "Şiraze ile aç" denen kitapları ekler, sonuncuyu açar.
+  Future<void> _receive() async {
+    // Sürerken gelen dosyayı aşağıdaki döngü alır.
+    if (_receiving) return;
+    _receiving = true;
+    Book? latest;
+    try {
+      while (mounted) {
+        final files = await _openedFiles.take();
+        if (files.isEmpty || !mounted) break;
+        setState(() => _importing = true);
+        for (final file in files) {
+          try {
+            latest = await ref.read(booksProvider.notifier).addOpenedFile(file);
+          } on EpubImportException catch (e) {
+            _say('“${file.name}” açılamadı: ${e.message}');
+          } catch (_) {
+            _say('“${file.name}” açılamadı.');
+          } finally {
+            await _openedFiles.discard(file);
+          }
+        }
+      }
+    } finally {
+      _receiving = false;
+      if (mounted) setState(() => _importing = false);
+    }
+    if (latest == null || !mounted) return;
+    // Açık okuyucu veya panel kapanır; geri dönünce kitaplık görünür.
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    ref.read(navigationIndexProvider.notifier).state = 0;
+    await _open(latest, null);
+  }
+
+  Future<void> _share(Book book) async {
+    final box = context.findRenderObject() as RenderBox?;
+    try {
+      await ref
+          .read(bookShareServiceProvider)
+          .share(
+            book,
+            origin: box == null
+                ? null
+                : box.localToGlobal(Offset.zero) & box.size,
+          );
+    } catch (_) {
+      _say('Kitap paylaşılamadı. Depolama alanını kontrol edin.');
     }
   }
 
@@ -107,6 +172,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     switch (action) {
       case BookAction.open:
         await _open(book, null);
+      case BookAction.share:
+        await _share(book);
       case BookAction.edit:
         final values = await showBookDetailsSheet(
           context,
@@ -257,6 +324,20 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               onDetails: _details,
             ),
           },
+        // Listede her satırın düğmesi var; ötekilerde menü görünmez.
+        if (books.isNotEmpty && view != LibraryView.list)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+              child: Text(
+                BookShareService.supported
+                    ? 'Adını değiştirmek veya paylaşmak için kitaba basılı '
+                          'tutun.'
+                    : 'Adını değiştirmek için kitaba basılı tutun.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ),
       ],
     );
   }

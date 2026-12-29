@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/converter_config.dart';
@@ -7,6 +9,7 @@ import '../models/app_settings.dart';
 import '../models/book.dart';
 import '../services/epub_import_service.dart';
 import '../services/library_service.dart';
+import '../services/opened_files_service.dart';
 import '../services/pdf_conversion_service.dart';
 import '../utils/turkish_text.dart';
 import 'bookmarks_provider.dart';
@@ -91,29 +94,53 @@ class BooksNotifier extends AsyncNotifier<List<Book>> {
 
   Future<ImportSummary> importBooks() async {
     final service = ref.read(epubImportServiceProvider);
-    final library = ref.read(libraryServiceProvider);
     final added = <Book>[];
     final duplicates = <Book>[];
     final errors = <({String file, String message})>[];
     for (final file in await service.pickFiles()) {
       try {
-        final book = await service.importPicked(file);
-        final hash = book.contentHash;
-        final twin = hash == null ? null : await library.findByHash(hash);
-        if (twin != null && twin.id != book.id) {
-          await service.discardImport(book);
-          duplicates.add(twin);
-          continue;
-        }
-        await library.addBook(book);
-        upsert(book);
-        added.add(book);
-        if (book.isConverting) unawaited(_convert(book));
+        final result = await _addFile(file);
+        (result.isNew ? added : duplicates).add(result.book);
       } on EpubImportException catch (e) {
         errors.add((file: file.name, message: e.message));
       }
     }
     return ImportSummary(added: added, duplicates: duplicates, errors: errors);
+  }
+
+  /// Başka uygulamadan açılan EPUB'u kitaplığa alır. Kitap zaten varsa
+  /// kayıtlı olanı, ilerlemesi ve işaretleriyle verir.
+  Future<Book> addOpenedFile(OpenedFile file) async {
+    final path = file.path;
+    if (path == null) {
+      throw const EpubImportException(
+        'Dosya alınamadı. Depolama alanını kontrol edip yeniden deneyin.',
+      );
+    }
+    // Uygulama bu dosyayla açıldıysa kitaplık henüz yükleniyor olabilir.
+    await future;
+    final result = await _addFile(
+      PlatformFile(name: file.name, path: path, size: 0),
+    );
+    return result.book;
+  }
+
+  Future<({Book book, bool isNew})> _addFile(PlatformFile file) async {
+    final service = ref.read(epubImportServiceProvider);
+    final library = ref.read(libraryServiceProvider);
+    final book = await service.importPicked(file);
+    final hash = book.contentHash;
+    final twin = hash == null ? null : await library.findByHash(hash);
+    if (twin != null) {
+      await service.discardImport(book);
+      if (await File(twin.filePath).exists()) return (book: twin, isNew: false);
+      // Kaydı duran ama dosyası silinmiş kitap yerine konur.
+      return (book: await _replaceFile(twin, file), isNew: true);
+    }
+    await library.addBook(book);
+    upsert(book);
+    if (book.isConverting) unawaited(_convert(book));
+    return (book: book, isNew: true);
   }
 
   /// Dönüşümü arka planda sürdürür; hemen döner.
@@ -174,10 +201,15 @@ class BooksNotifier extends AsyncNotifier<List<Book>> {
 
   /// Eksik dosyayı aynı kitap kaydı altında yeniden ekler. İptalde `null`.
   Future<Book?> reimportMissingFile(Book book) async {
+    final files = await ref
+        .read(epubImportServiceProvider)
+        .pickFiles(multiple: false);
+    return files.isEmpty ? null : _replaceFile(book, files.single);
+  }
+
+  Future<Book> _replaceFile(Book book, PlatformFile file) async {
     final service = ref.read(epubImportServiceProvider);
-    final files = await service.pickFiles(multiple: false);
-    if (files.isEmpty) return null;
-    final imported = await service.importPicked(files.single, replacing: book);
+    final imported = await service.importPicked(file, replacing: book);
     // Yeni dosyanın CFI'leri farklı olabilir: konum yüzdeyle bulunur.
     final restored = imported.copyWith(
       title: book.title,

@@ -519,6 +519,10 @@ class PdfConversionService {
       localSourcePath: null,
       conversionError: null,
       reviewPages: reviewPages,
+      // Sunucu, gönderilen adı geri verir. Dönüşüm sürerken kitaplıkta
+      // değiştirilen ad ve yazar bununla ezilmez.
+      title: latest.title,
+      author: latest.author == 'Bilinmeyen' ? null : latest.author,
     );
     if (!await _save(ready, onUpdated: onUpdated)) {
       await _deleteQuiet(dest);

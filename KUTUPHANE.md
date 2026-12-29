@@ -43,6 +43,7 @@ Hedef platformlar:
 | EPUB render | `flutter_epub_viewer` |
 | Metadata | `epubx` |
 | Dosya seçimi / yollar | `file_picker` + `path_provider` |
+| Paylaşma | `share_plus`; gelen dosya için yerel kanal (`OpenedFilesService`) |
 | Lint | `analysis_options.yaml` — AidatPanel ile uyumlu flutter_lints / strict kurallar |
 
 Bu tablodaki seçimler v1 boyunca değiştirilmez; alternatif paket önermek veya sessizce
@@ -61,6 +62,10 @@ swap etmek yasaktır (bkz. AGENTS.md).
 - [x] Dönüşümde sayfa ilerlemesi ve kontrol edilmesi önerilen sayfa sayısı
 - [x] Kitap silme (kopyalanmış dosya + Hive kaydı), “Geri al” ile
 - [x] Başlık ve yazara göre arama (Türkçe harf farkları gözetilmeden)
+- [x] Kitabı paylaşma: sistemin paylaşma penceresiyle EPUB gönderilir; kitaplıkta
+      düzenlenen ad ve yazar gönderilen kopyaya yazılır (Linux hariç)
+- [x] “Şiraze ile aç”: başka uygulamadan gelen `.epub` kitaplığa kopyalanır ve
+      açılır; kitap zaten varsa kayıtlı olan açılır (Android, iOS)
 
 ### 4.2 Okuma ekranı
 - [x] `flutter_epub_viewer` entegrasyonu
@@ -135,6 +140,7 @@ güvenilmez.
 | İzin reddi (platform) | Neden gerektiğini söyleyen mesaj |
 | Kayıtlı dosya sonradan silinmiş | Kitaplıkta “dosya bulunamadı”; yeniden ekleme yolu |
 | PDF dönüşümü başarısız / ağ kopması | Kayıt `failed`; yerel PDF durur; yarım EPUB ve yetim kapak silinir; karttan yeniden deneme |
+| Dışarıdan açılan dosya bozuk / okunamıyor | Dosya adıyla Türkçe mesaj; kayıt ve geçici kopya kalmaz |
 | PDF henüz dönüşmedi | Okuyucu açılmaz; kartta “Dönüştürülüyor” |
 
 ## 7. Non-functional (v1 hedefleri)

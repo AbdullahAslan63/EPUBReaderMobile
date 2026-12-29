@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -186,7 +187,8 @@ void main() {
     final saved = await library.getBook(book.id);
     expect(saved, isNotNull);
     expect(saved!.conversionStatus, ConversionStatus.ready);
-    expect(saved.title, 'Smoke Test Kitabı');
+    // Ad kitaplıktan gelir; sunucu gönderileni geri verir. Yazar EPUB'dan.
+    expect(saved.title, 'kaynak');
     expect(saved.author, 'Test Yazar');
     expect(saved.conversionJobId, isNull);
     expect(saved.localSourcePath, isNull);
@@ -195,6 +197,45 @@ void main() {
     expect(converter.posts, 1);
     expect(converter.polls, greaterThanOrEqualTo(2));
     expect(notices.single, contains('EPUB olarak hazır'));
+  });
+
+  test('dönüşüm sürerken değiştirilen ad ve yazar korunur', () async {
+    final converter = _FakeConverter(epubBytes);
+    final base = await converter.start();
+    final apiOwned = HttpConversionApi();
+    final library = LibraryService();
+    final conversion = PdfConversionService(
+      library: library,
+      epubImport: EpubImportService(),
+      api: apiOwned,
+      pollInterval: const Duration(milliseconds: 10),
+    );
+    addTearDown(apiOwned.close);
+    addTearDown(converter.close);
+
+    final book = stagedPdf();
+    await library.addBook(book);
+    var renamed = false;
+    await conversion.convert(
+      book,
+      baseUrl: base,
+      apiKey: 'test-key',
+      onUpdated: (current) {
+        if (renamed || current.conversionJobId == null) return;
+        renamed = true;
+        unawaited(
+          library.updateBook(
+            current.copyWith(title: 'Yeni Ad', author: 'Yeni Yazar'),
+          ),
+        );
+      },
+    );
+
+    final saved = await library.getBook(book.id);
+    expect(renamed, isTrue);
+    expect(saved!.isReady, isTrue);
+    expect(saved.title, 'Yeni Ad');
+    expect(saved.author, 'Yeni Yazar');
   });
 
   test('sunucu hatasında PDF durur, yarım EPUB kalmaz', () async {
