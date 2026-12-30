@@ -9,8 +9,12 @@ sistemle birlikte değişen tema.
 - **UI dili (v1):** Türkçe
 - **Stack:** Riverpod, Hive, `flutter_epub_viewer`, `epubx`
 
-Özellik planı ve kabul kriterleri: [KUTUPHANE.md](KUTUPHANE.md).  
-AI ajan kuralları: [AGENTS.md](AGENTS.md).
+## Belgeler
+
+- [PROGRESS.md](PROGRESS.md): güncel durum, kabul kriterleri, açık işler
+- [CONTEXT.md](CONTEXT.md): kapsam, mimari, veri modeli, kararlar
+- [CLAUDE.md](CLAUDE.md): geliştirme kuralları ve komutlar
+- [converter/README.md](converter/README.md): PDF dönüşüm servisi
 
 ## Çalıştırma
 
@@ -20,12 +24,6 @@ flutter run -d android   # önerilen smoke hedefi
 # flutter run -d macos   # okuyucu desteklenir
 # flutter run -d linux   # kütüphane UI; okuyucu paket matrisi dışı olabilir
 ```
-
-## v1 durum
-
-Faz 1–3 uygulandı; PDF → EPUB dönüşümü `converter/` içindedir.
-
-**Hariç / ertelenen:** cihazlar arası eşitleme, lugat, uygulama içi PDF görüntüleyici.
 
 ## Testler
 
@@ -39,24 +37,17 @@ cd converter && npm test && npm run test:worker
 Görüntü testlerini yenilemek için:
 `flutter test test/visual --update-goldens`.
 
-Dönüşüm servisi: [converter/README.md](converter/README.md).
-
 ## Android sürümü
 
-1. Anahtarı bir kez üretin ve yedekleyin; kaybolursa uygulama güncellenemez:
-   `keytool -genkey -v -keystore android/surum.jks -keyalg RSA -keysize 2048 -validity 10000 -alias epub`
-2. `android/key.properties` dosyasına `storeFile=surum.jks`, `storePassword`,
-   `keyAlias=epub` ve `keyPassword` satırlarını yazın. İki dosya da depoya girmez.
-3. `flutter build appbundle`. Anahtar yoksa çıkan paket imzasızdır.
+Play'e yüklenecek paket GitHub Actions'taki **Android sürümü** iş akışıyla çıkar:
+
+1. `pubspec.yaml` içindeki sürümü artırın; `+` sonrasındaki sayı her yüklemede büyümelidir.
+2. İş akışını elle başlatın. İmza anahtarı `play` ortamının gizli değerlerinden okunur.
+3. `siraze-aab` çıktısını indirip Play Console'a yükleyin (7 gün saklanır).
+
+Yerelde imzalamak için `android/key.properties` dosyasına `storeFile`, `storePassword`,
+`keyAlias` ve `keyPassword` yazıp `flutter build appbundle` çalıştırın. Play yalnızca kayıtlı
+yükleme anahtarıyla imzalanan paketi kabul eder; yeni üretilen bir anahtar işe yaramaz.
+Anahtar dosyaları depoya girmez. `key.properties` yoksa paket imzasız çıkar.
 
 Simgeler `python tool/make_icons.py` ile üretilir (Pillow gerekir).
-
-## Smoke (Faz 1)
-
-1. Geçerli EPUB ekle → kitaplıkta görünür  
-2. Oku → font/tema değiştir  
-3. Uygulamayı öldür → aynı CFI  
-4. Bozuk dosya → Türkçe hata, yarım kayıt yok  
-
-Okuyucu smoke: **Android** zorunlu; iOS/macOS mümkünse. Windows/Linux’ta
-`flutter_epub_viewer` resmi olarak desteklenmez.

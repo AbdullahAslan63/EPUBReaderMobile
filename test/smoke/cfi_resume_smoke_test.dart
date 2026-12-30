@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
-/// KUTUPHANE.md §9 — ekle → CFI kaydet → “kill” (Hive kapat) → aynı CFI.
+/// PROGRESS.md kabul kriterleri — ekle → CFI kaydet → “kill” (Hive kapat) → aynı CFI.
 class _FakePathProvider extends PathProviderPlatform {
   _FakePathProvider(this.root);
   final String root;
@@ -56,7 +56,7 @@ void main() {
   });
 
   test(
-    '§9: geçerli EPUB kopyalanır; kill sonrası aynı CFI resume edilir',
+    'kabul 1, 2, 4: geçerli EPUB kopyalanır; kill sonrası aynı CFI resume edilir',
     () async {
       final importService = EpubImportService();
       final library = LibraryService();
@@ -110,7 +110,7 @@ void main() {
     },
   );
 
-  test('§9.5: bozuk EPUB yarım kayıt bırakmaz', () async {
+  test('kabul 5: bozuk EPUB yarım kayıt bırakmaz', () async {
     final bad = File('${tempDir.path}/bad.epub')
       ..writeAsStringSync('not-an-epub');
     final importService = EpubImportService();

@@ -28,7 +28,7 @@ class ReaderPosition {
   }
 }
 
-/// Okuma iş mantığı — widget dışında (AGENTS.md).
+/// Okuma iş mantığı — widget dışında (CLAUDE.md).
 ///
 /// CFI doğruluk kaynağı: [ReadingProgressService] (progress Hive box).
 /// [Book.lastCfi] / [Book.progressPercent] kitaplık listesi için denormalize

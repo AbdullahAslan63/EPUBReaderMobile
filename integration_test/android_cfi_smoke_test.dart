@@ -13,7 +13,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../test/support/epub_builder.dart';
 
-/// KUTUPHANE.md §9 Android smoke — ekle → CFI → Hive “kill” → aynı CFI.
+/// PROGRESS.md kabul kriterleri, Android smoke — ekle → CFI → Hive “kill” → aynı CFI.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
