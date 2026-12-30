@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
@@ -38,6 +39,21 @@ class EpubImportService {
       withData: false,
     );
     return result?.files ?? const [];
+  }
+
+  /// Seçicinin bıraktığı geçici kopyaları siler. Android ve iOS dışında
+  /// seçilen yol dosyanın aslıdır; orada hiçbir şey silinmez.
+  Future<void> clearPickedCopies() async {
+    if (kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.android &&
+            defaultTargetPlatform != TargetPlatform.iOS)) {
+      return;
+    }
+    try {
+      await FilePicker.platform.clearTemporaryFiles();
+    } catch (_) {
+      // Önbelleği sistem de temizler; kitap eklenmiş sayılır.
+    }
   }
 
   /// Seçilen dosyayı kopyalar. Hive’a yazılmamış [Book] döner:

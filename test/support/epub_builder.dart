@@ -19,12 +19,15 @@ List<int> solidPng(int width, int height, int argb) {
   return (width: image.width, height: image.height);
 }
 
-/// Testler için küçük ama geçerli bir EPUB 3.
+/// Testler için küçük ama geçerli bir EPUB 3. [folder] boşsa OPF zip'in
+/// kökünde durur; [toc] kapalıysa içindekiler tablosu yoktur.
 Uint8List buildEpub({
   required String title,
   String author = 'Test Yazar',
   List<int>? cover,
   Map<String, String>? chapters,
+  String folder = 'OEBPS/',
+  bool toc = true,
 }) {
   final pages =
       chapters ??
@@ -47,12 +50,12 @@ Uint8List buildEpub({
     '''
 <?xml version="1.0"?>
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
-<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+<rootfiles><rootfile full-path="${folder}content.opf" media-type="application/oebps-package+xml"/></rootfiles>
 </container>'''
         .trim(),
   );
   text(
-    'OEBPS/content.opf',
+    '${folder}content.opf',
     '''
 <?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
@@ -62,8 +65,7 @@ Uint8List buildEpub({
 <meta property="dcterms:modified">2024-01-01T00:00:00Z</meta>
 </metadata>
 <manifest>
-<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
-<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+${toc ? '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>' : ''}
 ${cover == null ? '' : '<item id="kapak" href="kapak.png" media-type="image/png" properties="cover-image"/>'}
 ${[for (var i = 0; i < names.length; i++) '<item id="c$i" href="c$i.xhtml" media-type="application/xhtml+xml"/>'].join('\n')}
 </manifest>
@@ -72,7 +74,7 @@ ${[for (var i = 0; i < names.length; i++) '<item id="c$i" href="c$i.xhtml" media
         .trim(),
   );
   text(
-    'OEBPS/nav.xhtml',
+    '${folder}nav.xhtml',
     '''
 <?xml version="1.0" encoding="utf-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>İçindekiler</title></head>
@@ -80,7 +82,7 @@ ${[for (var i = 0; i < names.length; i++) '<item id="c$i" href="c$i.xhtml" media
         .trim(),
   );
   text(
-    'OEBPS/toc.ncx',
+    '${folder}toc.ncx',
     '''
 <?xml version="1.0" encoding="utf-8"?>
 <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="urn:test:$title"/></head>
@@ -89,7 +91,7 @@ ${[for (var i = 0; i < names.length; i++) '<item id="c$i" href="c$i.xhtml" media
   );
   for (var i = 0; i < names.length; i++) {
     text(
-      'OEBPS/c$i.xhtml',
+      '${folder}c$i.xhtml',
       '''
 <?xml version="1.0" encoding="utf-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="tr" lang="tr"><head><title>${names[i]}</title></head>
@@ -97,6 +99,6 @@ ${[for (var i = 0; i < names.length; i++) '<item id="c$i" href="c$i.xhtml" media
           .trim(),
     );
   }
-  if (cover != null) add('OEBPS/kapak.png', cover);
+  if (cover != null) add('${folder}kapak.png', cover);
   return Uint8List.fromList(ZipEncoder().encode(archive)!);
 }

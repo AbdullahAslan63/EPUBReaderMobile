@@ -275,21 +275,43 @@ void main() {
     await settle();
     expect(reader().position.value.chapterTitle, 'İkinci Bölüm');
 
+    // timedDragFrom'un olayları web görünümüne sıkışık varır ve gerçek
+    // parmağın on katı savurur; burada olaylar gerçek zamanla gönderilir.
+    Future<void> swipe(Offset from, Offset by) async {
+      const length = Duration(milliseconds: 250);
+      final time = Stopwatch()..start();
+      final finger = await tester.startGesture(from);
+      var done = 0.0;
+      while (done < 1) {
+        await tester.pump(const Duration(milliseconds: 16));
+        final now = time.elapsed;
+        final next = (now.inMicroseconds / length.inMicroseconds).clamp(
+          0.0,
+          1.0,
+        );
+        await finger.moveBy(by * (next - done), timeStamp: now);
+        done = next;
+      }
+      await finger.up(timeStamp: time.elapsed);
+    }
+
     // Parmakla dikey kaydırma bölüm sınırında durmaz: metin sonraki bölüme
     // akar, geri kaydırınca önceki bölüm başa sıçramadan gelir.
     Future<void> swipeTo(String chapter, double dy) async {
       for (var i = 0; i < 60; i++) {
         if (reader().position.value.chapterTitle == chapter) return;
-        final before = reader().position.value.percent;
-        await tester.timedDragFrom(
-          at(0.5),
-          Offset(0, size.height * dy),
-          const Duration(milliseconds: 250),
-        );
+        final from = reader().position.value;
+        await swipe(at(0.5), Offset(0, size.height * dy));
         // Yer, savrulma durunca bildirilir.
         await settle(1100);
-        final moved = reader().position.value.percent - before;
-        expect(moved.abs(), lessThan(0.2), reason: 'kaydırırken sıçradı');
+        final to = reader().position.value;
+        expect(
+          (to.percent - from.percent).abs(),
+          lessThan(0.2),
+          reason:
+              'kaydırırken sıçradı ($chapter, $i. hamle): '
+              '${from.percent} ${from.cfi} → ${to.percent} ${to.cfi}',
+        );
       }
       fail('Kaydırarak ulaşılamadı: $chapter');
     }
@@ -297,6 +319,22 @@ void main() {
     await swipeTo('Üçüncü Bölüm', -0.4);
     await swipeTo('Birinci Bölüm', 0.4);
     await swipeTo('İkinci Bölüm', -0.4);
+
+    // Bölümden yalnızca son satırın altı görünürken okunan yer bölümün
+    // sonudur; paragrafın başı bildirilirse okur kapatıp açınca geri düşer.
+    await js(
+      'var m=rendition.manager;var v=m.views.all().find('
+      'v=>v.section.index===1);m.container.scrollTop='
+      'v.element.offsetTop+v.element.offsetHeight-10;',
+    );
+    await settle(1200);
+    final end = reader().position.value.cfi!;
+    expect(end, startsWith('epubcfi(/6/4!'));
+    expect(
+      int.parse(RegExp(r':(\d+)\)$').firstMatch(end)!.group(1)!),
+      greaterThan(5000),
+      reason: 'bölümün sonu değil: $end',
+    );
 
     // Bölüme gidince ekranın üstünde o bölümün başı durur.
     reader().goToChapter(reader().chapters.value[2]);

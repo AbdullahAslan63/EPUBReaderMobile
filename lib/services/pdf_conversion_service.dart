@@ -241,16 +241,14 @@ class HttpConversionApi {
 /// sorulur. Sunucu işi unuttuysa PDF bir kez kendiliğinden yeniden yüklenir.
 class PdfConversionService {
   PdfConversionService({
-    required LibraryService library,
-    required EpubImportService epubImport,
+    required this._library,
+    required this._epubImport,
     HttpConversionApi? api,
     this.pollInterval = const Duration(seconds: 2),
     this.maxPollInterval = const Duration(seconds: 15),
     this.maxOfflineAttempts = 40,
     this.maxUploadAttempts = 4,
-  }) : _library = library,
-       _epubImport = epubImport,
-       _api = api ?? HttpConversionApi();
+  }) : _api = api ?? HttpConversionApi();
 
   final LibraryService _library;
   final EpubImportService _epubImport;

@@ -66,6 +66,23 @@ void main() {
     },
   );
 
+  test(
+    'paketi zip kökünde duran veya içindekileri olmayan kitap eklenir',
+    () async {
+      for (final bytes in [
+        buildEpub(title: 'Kökte', folder: ''),
+        buildEpub(title: 'Kökte', toc: false),
+      ]) {
+        final file = File('${tempDir.path}/kitap.epub')
+          ..writeAsBytesSync(bytes);
+        final book = await EpubImportService().importFromPath(file.path);
+        expect(book.title, 'Kökte');
+        expect(book.author, 'Test Yazar');
+        expect(book.textLength, greaterThan(0));
+      }
+    },
+  );
+
   test('araçların yazdığı dolgu ad ve yazar kullanılmaz', () async {
     final file = File('${tempDir.path}/Kara_Kitap.epub')
       ..writeAsBytesSync(buildEpub(title: 'Untitled', author: 'anonymous'));

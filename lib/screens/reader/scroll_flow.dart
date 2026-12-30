@@ -6,7 +6,9 @@
 ///
 /// * ekranın üstünde kalan bölüm büyüyünce okunan satır yerinde tutulur,
 /// * gidilen yer (CFI, bölüm başı) metin yerleşene kadar hedefte tutulur,
-/// * komşu bölümler kaydırma sürerken, iki ekran önceden yüklenir.
+/// * komşu bölümler kaydırma sürerken, iki ekran önceden yüklenir,
+/// * paragrafın yalnızca sonu görünüyorsa okunan yer paragrafın başı değil
+///   son sözcüğü olarak bildirilir.
 ///
 /// [cfi] okunan yerdir; akış kurulunca oraya gidilir. Kurulum bir kez yapılır:
 /// kuran çağrı `true`, sonrakiler `false` döner.
@@ -23,6 +25,22 @@ const installScrollFlow = """
     get: function() { return Math.max(500, 2 * window.innerHeight); }
   });
   manager.counter = function() {};
+
+  // Görünen alanda başlayan sözcük yoksa epub.js paragrafın ilk sözcüğünü
+  // verir; kaydedilen yer geri düşer. Eşleyici sayfa düzeni değiştikçe yeniden
+  // kurulduğu için türü düzeltilir.
+  var mapping = Object.getPrototypeOf(manager.mapping);
+  if (!mapping._endsKept) {
+    mapping._endsKept = true;
+    var startOf = mapping.findTextStartRange;
+    mapping.findTextStartRange = function(node, start, end) {
+      var range = startOf.call(this, node, start, end);
+      if (this.horizontal || range.getBoundingClientRect().top >= start)
+        return range;
+      var words = this.splitTextNodeIntoRanges(node);
+      return words[words.length - 1];
+    };
+  }
 
   function scrollTo(top) {
     box.scrollTop = top;

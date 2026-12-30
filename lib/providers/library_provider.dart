@@ -105,6 +105,7 @@ class BooksNotifier extends AsyncNotifier<List<Book>> {
         errors.add((file: file.name, message: e.message));
       }
     }
+    await service.clearPickedCopies();
     return ImportSummary(added: added, duplicates: duplicates, errors: errors);
   }
 
@@ -201,10 +202,14 @@ class BooksNotifier extends AsyncNotifier<List<Book>> {
 
   /// Eksik dosyayı aynı kitap kaydı altında yeniden ekler. İptalde `null`.
   Future<Book?> reimportMissingFile(Book book) async {
-    final files = await ref
-        .read(epubImportServiceProvider)
-        .pickFiles(multiple: false);
-    return files.isEmpty ? null : _replaceFile(book, files.single);
+    final service = ref.read(epubImportServiceProvider);
+    final files = await service.pickFiles(multiple: false);
+    if (files.isEmpty) return null;
+    try {
+      return await _replaceFile(book, files.single);
+    } finally {
+      await service.clearPickedCopies();
+    }
   }
 
   Future<Book> _replaceFile(Book book, PlatformFile file) async {

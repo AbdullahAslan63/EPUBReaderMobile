@@ -5,6 +5,10 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:epubx/epubx.dart';
+// ignore: implementation_imports
+import 'package:epubx/src/readers/package_reader.dart';
+// ignore: implementation_imports
+import 'package:epubx/src/readers/root_file_path_reader.dart';
 import 'package:flutter/painting.dart' show Color, HSVColor;
 import 'package:image/image.dart' as img;
 
@@ -43,15 +47,24 @@ abstract final class EpubInspector {
 
   /// Yalnızca okuma sırası; önceki sürümde eklenmiş kitaplar için.
   static Future<List<String>> readSpine(String path) => Isolate.run(() async {
-    final book = await EpubReader.openBook(await File(path).readAsBytes());
-    return _spine(book);
+    final (_, package) = await _open(await File(path).readAsBytes());
+    return _spine(package);
   });
+
+  /// `EpubReader.openBook` içindekiler tablosunu da çözer ve tablo yoksa ya da
+  /// OPF zip'in kökündeyse geçerli kitabı reddeder. Tablo burada kullanılmaz
+  /// (içindekileri epub.js okur); yalnızca paket bilgisi açılır.
+  static Future<(Archive, EpubPackage)> _open(List<int> bytes) async {
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final root = await RootFilePathReader.getRootFilePath(archive);
+    if (root == null) throw const FormatException('EPUB paketi bulunamadı.');
+    return (archive, await PackageReader.readPackage(archive, root));
+  }
 
   static Future<EpubInspection> _inspect(String path) async {
     final bytes = await File(path).readAsBytes();
-    final book = await EpubReader.openBook(bytes);
-    final spine = _spine(book);
-    final archive = book.EpubArchive()!;
+    final (archive, package) = await _open(bytes);
+    final spine = _spine(package);
     final sizes = <String, int>{
       for (final file in archive.files)
         if (file.isFile) _normalize(file.name): file.size,
@@ -73,7 +86,7 @@ abstract final class EpubInspector {
     Uint8List? cover;
     int? cloth;
     try {
-      final image = _readCover(book, archive);
+      final image = _readCover(package, archive);
       if (image != null) {
         cloth = _dominantCloth(image);
         final scaled = image.width > coverWidth
@@ -91,8 +104,12 @@ abstract final class EpubInspector {
     }
 
     return EpubInspection(
-      title: book.Title?.trim() ?? '',
-      author: book.Author?.trim() ?? '',
+      title: package.Metadata?.Titles?.firstOrNull?.trim() ?? '',
+      author: [
+        for (final creator
+            in package.Metadata?.Creators ?? <EpubMetadataCreator>[])
+          ?creator.Creator,
+      ].join(', ').trim(),
       spine: spine,
       textLength: textLength,
       contentHash: sha256.convert(bytes).toString(),
@@ -101,21 +118,19 @@ abstract final class EpubInspector {
     );
   }
 
-  static List<String> _spine(EpubBookRef book) {
-    final package = book.Schema?.Package;
+  static List<String> _spine(EpubPackage package) {
     final hrefs = <String, String>{
-      for (final item in package?.Manifest?.Items ?? <EpubManifestItem>[])
+      for (final item in package.Manifest?.Items ?? <EpubManifestItem>[])
         if (item.Id != null && item.Href != null) item.Id!: item.Href!,
     };
     return [
-      for (final item in package?.Spine?.Items ?? <EpubSpineItemRef>[])
+      for (final item in package.Spine?.Items ?? <EpubSpineItemRef>[])
         hrefs[item.IdRef] ?? '',
     ];
   }
 
-  static img.Image? _readCover(EpubBookRef book, Archive archive) {
-    final package = book.Schema?.Package;
-    final items = package?.Manifest?.Items ?? <EpubManifestItem>[];
+  static img.Image? _readCover(EpubPackage package, Archive archive) {
+    final items = package.Manifest?.Items ?? <EpubManifestItem>[];
     String? href;
     for (final item in items) {
       if ((item.Properties ?? '').split(' ').contains('cover-image')) {
@@ -125,7 +140,7 @@ abstract final class EpubInspector {
     }
     if (href == null) {
       String? coverId;
-      final metas = package?.Metadata?.MetaItems;
+      final metas = package.Metadata?.MetaItems;
       if (metas != null) {
         for (final meta in metas) {
           if (meta.Name?.toLowerCase() == 'cover') coverId = meta.Content;
