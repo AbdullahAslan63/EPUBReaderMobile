@@ -3,71 +3,39 @@ library;
 
 import 'dart:io';
 
-import 'package:epub_kutuphanesi/app.dart';
 import 'package:epub_kutuphanesi/models/app_settings.dart';
 import 'package:epub_kutuphanesi/models/bookmark.dart';
-import 'package:epub_kutuphanesi/providers/bookmarks_provider.dart';
-import 'package:epub_kutuphanesi/providers/library_provider.dart';
-import 'package:epub_kutuphanesi/providers/navigation_provider.dart';
-import 'package:epub_kutuphanesi/providers/settings_provider.dart';
 import 'package:epub_kutuphanesi/services/pdf_conversion_service.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/app_shot.dart';
 import '../support/sample_library.dart';
 
-class _Settings extends AppSettingsNotifier {
-  _Settings(this.value);
-  final AppSettings value;
-  @override
-  Future<AppSettings> build() async => value;
-}
-
-class _Marks extends BookmarksNotifier {
-  @override
-  Future<List<Bookmark>> build() async => [
-    Bookmark(
-      id: '1',
-      bookId: 'kitap-0',
-      cfi: 'epubcfi(/6/2)',
-      note: 'Selim ile ilk karşılaşma',
-      excerpt:
-          'Hep aynı sokaktan geçiyor, her seferinde başka bir kapıya '
-          'bakıyordu.',
-      chapterTitle: 'Birinci Bölüm',
-      createdAt: DateTime(2024, 3, 12),
-    ),
-    Bookmark(
-      id: '2',
-      bookId: 'kitap-4',
-      cfi: 'epubcfi(/6/4)',
-      excerpt: 'Bahçedeki kiraz ağacı o yıl geç çiçek açtı.',
-      chapterTitle: 'Üçüncü Kısım',
-      createdAt: DateTime(2024, 2, 3),
-    ),
-  ];
-}
-
-Future<void> _loadFonts() async {
-  Future<void> load(String family, List<String> files) async {
-    final loader = FontLoader(family);
-    for (final file in files) {
-      loader.addFont(rootBundle.load(file));
-    }
-    await loader.load();
-  }
-
-  await load('Sofia Sans', ['assets/fonts/SofiaSans.ttf']);
-  await load('Sofia Sans Condensed', ['assets/fonts/SofiaSansCondensed.ttf']);
-  await load('Literata', ['assets/fonts/Literata.ttf']);
-  await load('Atkinson Hyperlegible Next', ['assets/fonts/AtkinsonNext.ttf']);
-  await load('MaterialIcons', ['fonts/MaterialIcons-Regular.otf']);
-}
+List<Bookmark> _marks() => [
+  Bookmark(
+    id: '1',
+    bookId: 'kitap-0',
+    cfi: 'epubcfi(/6/2)',
+    note: 'Selim ile ilk karşılaşma',
+    excerpt:
+        'Hep aynı sokaktan geçiyor, her seferinde başka bir kapıya '
+        'bakıyordu.',
+    chapterTitle: 'Birinci Bölüm',
+    createdAt: DateTime(2024, 3, 12),
+  ),
+  Bookmark(
+    id: '2',
+    bookId: 'kitap-4',
+    cfi: 'epubcfi(/6/4)',
+    excerpt: 'Bahçedeki kiraz ağacı o yıl geç çiçek açtı.',
+    chapterTitle: 'Üçüncü Kısım',
+    createdAt: DateTime(2024, 2, 3),
+  ),
+];
 
 void main() {
-  setUpAll(_loadFonts);
+  setUpAll(loadAppFonts);
 
   const phone = Size(393, 852);
   const tablet = Size(1024, 768);
@@ -91,25 +59,14 @@ void main() {
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearAllTestValues);
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            booksProvider.overrideWith(() => SampleBooks(sampleBooks())),
-            bookmarksProvider.overrideWith(_Marks.new),
-            appSettingsProvider.overrideWith(
-              () => _Settings(AppSettings(libraryView: view)),
-            ),
-            navigationIndexProvider.overrideWith((ref) => tab),
-            conversionProgressProvider.overrideWith(
-              (ref) => const {
-                'kitap-1': ConversionProgress(
-                  stage: 'ocr',
-                  page: 84,
-                  total: 312,
-                ),
-              },
-            ),
-          ],
-          child: const EpubKutuphanesiApp(),
+        appWith(
+          books: sampleBooks(),
+          bookmarks: _marks(),
+          view: view,
+          tab: tab,
+          conversions: const {
+            'kitap-1': ConversionProgress(stage: 'ocr', page: 84, total: 312),
+          },
         ),
       );
       await tester.pumpAndSettle();

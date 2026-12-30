@@ -10,28 +10,31 @@ Son güncelleme: 30 Aralık 2026. Kurallar [CLAUDE.md](CLAUDE.md), mimari ve kar
 | Sürüm | `1.1.0+3` |
 | Fazlar | 1–3'ün özellikleri tamam; 4 ertelendi |
 | Play Store | Test kanalında |
-| App Store | Görseller hazır değil; yayın durumu doğrulanmadı |
+| App Store | Kitaplık, işaret ve ayar görselleri hazır; okuma ekranı eksik; yayın durumu doğrulanmadı |
 | Dönüştürücü | Yayında; 30 Aralık'ta `/health` olumlu yanıt verdi |
 | Gizlilik sayfası | Yayında |
 
 ## Açık işler
 
-- [ ] iOS: 1.1.0 hiç denenmedi ("Şiraze ile aç", paylaşma, kaydırma, CFI)
-- [ ] Play test kanalındaki sürümün 1.1.0 olduğunu doğrula
+- [ ] iOS: hiç denenmedi. Kaydırma ve CFI için **iOS simülatörü** iş akışı yazıldı, henüz
+      çalıştırılmadı; "Şiraze ile aç" ve paylaşma gerçek iPhone ister
+- [ ] Yayımlanmamış düzeltmeleri (aşağıda) yeni bir sürümle Play'e gönder; üretim yayınından önce
+- [ ] Play test kanalındaki sürümün 1.1.0 olduğunu Play Console'da doğrula (imzalı paket
+      29 Aralık'ta derlendi)
 - [ ] Play Store üretim yayını
-- [ ] App Store görselleri (`store/` içinde yalnızca Play görselleri var)
-- [ ] `flutter analyze` notları: 39'u Flutter'ın `material.dart` yerine `material_ui` paketini
-      önermesi (yeni bağımlılık kararı gerektirir), 2'si `prefer_initializing_formals`
+- [ ] App Store okuma ekranı görselleri: iOS iş akışının çıktısından `store/app-store/` altına;
+      zorunlu iPhone boyutu yüklerken App Store Connect'te teyit edilir
+- [ ] `material_ui` geçişi ertelendi (39 analiz notu; nedeni `CONTEXT.md`)
 
 ## Son doğrulama (30 Aralık 2026)
 
 | Kontrol | Sonuç |
 |---|---|
-| `flutter test` | 106 test geçti (görüntü testleri dahil) |
+| `flutter test` | 110 test geçti (görüntü testleri dahil) |
 | `converter`: `npm test` | 22 test geçti |
-| `flutter analyze` | Hata ve uyarı yok; 41 bilgi notu |
+| `flutter analyze` | Hata ve uyarı yok; 39 bilgi notu, hepsi `material_ui` |
 | `converter`: `npm run test:worker` | Çalıştırılmadı; bu bilgisayarda pypdfium2 ve Tesseract yok |
-| `flutter test integration_test` | Çalıştırılmadı; bağlı cihaz ister |
+| `flutter test integration_test` | Üç test de Android 17 emülatöründe geçti; iOS'ta çalıştırılmadı |
 | 1.1.0, elle | Android telefon ve emülatörde denendi |
 
 ## Fazlar
@@ -59,7 +62,16 @@ Hepsi sağlanmadan bir sürüm bitmiş sayılmaz.
 | 3 | `integration_test/reader_test.dart` (cihazda) |
 | 6 | `integration_test/` cihazda ve elle deneme |
 
-1.1.0'ın Android'de denendiği biliniyor; altı kriterin tek tek sonucu kayıtlı değil.
+30 Aralık 2026, Android 17 emülatörü, 1.1.0 ve yayımlanmamış düzeltmeler (hata ayıklama derlemesi):
+
+| Kriter | Sonuç |
+|---|---|
+| 1 | Geçti: sistem seçicisinden eklendi, kopya asıl dosyayla aynı, asıl dosya yerinde |
+| 2 | Geçti: başlık, yazar ve kapaksız kitapta yer tutucu göründü |
+| 3 | Geçti: `reader_test.dart` |
+| 4 | Geçti: `force-stop` öncesi ve sonrası CFI aynı, kitap aynı satırlarda açıldı |
+| 5 | Geçti: Türkçe mesaj; kayıt, kopya ve önbellek dosyası kalmadı |
+| 6 | Android'de geçti; iOS ve macOS'ta denenmedi |
 
 ## Tamamlanan özellikler
 
@@ -86,6 +98,9 @@ Hepsi sağlanmadan bir sürüm bitmiş sayılmaz.
 
 ## Sürüm günlüğü
 
+- **Yayımlanmamış:** Kaydırmada okunan yer bazen paragrafın başına düşüyordu; düzeltildi.
+  İçindekiler tablosu olmayan veya paketi zip kökünde duran geçerli EPUB'lar artık eklenir.
+  Seçicinin önbellekte bıraktığı kitap kopyaları silinir.
 - **1.1.0** (29 Aralık 2026): kitap paylaşma ve "Şiraze ile aç". Dönüşüm sürerken
   değiştirilen ad ve yazar korunur.
 - **1.0.1** (29 Aralık 2026): varsayılan düzen kesintisiz dikey kaydırma. Konum sıçraması ve

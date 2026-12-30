@@ -1,0 +1,119 @@
+name: iOS simülatörü
+
+# Cihaz testlerini iPhone simülatöründe koşar ve App Store için okuma ekranının
+# görüntülerini çeker. İmza anahtarı veya gizli değer kullanmaz.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ios-deneme]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-simulator
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: 3.50.0
+      - run: flutter pub get --enforce-lockfile
+
+      - name: Simülatörleri bul
+        run: |
+          set -euo pipefail
+          find_device() {
+            xcrun simctl list devices available -j | jq -er --arg name "$1" '
+              [.devices | to_entries[] | select(.key | contains("iOS"))
+               | .value[] | select(.name | test($name))] | last | .udid'
+          }
+          iphone="$(find_device '^iPhone [0-9]+ Pro Max$')"
+          ipad="$(find_device '^iPad Pro 13-inch')"
+          xcrun simctl list devices available | grep -E "$iphone|$ipad"
+          echo "IPHONE=$iphone" >> "$GITHUB_ENV"
+          echo "IPAD=$ipad" >> "$GITHUB_ENV"
+          mkdir -p cikti/iphone cikti/ipad
+
+      - name: iPhone'u aç
+        run: |
+          set -euo pipefail
+          xcrun simctl bootstatus "$IPHONE" -b
+          xcrun simctl ui "$IPHONE" appearance light
+
+      - name: Okuyucu testi
+        run: |
+          set -euo pipefail
+          flutter test integration_test/reader_test.dart \
+            -d "$IPHONE" --reporter expanded 2>&1 | tee cikti/okuyucu.log
+
+      - name: CFI testi
+        if: ${{ !cancelled() && env.IPHONE != '' }}
+        run: |
+          set -euo pipefail
+          flutter test integration_test/android_cfi_smoke_test.dart \
+            -d "$IPHONE" --reporter expanded 2>&1 | tee cikti/cfi.log
+
+      - name: Okuma ekranının görüntüleri
+        if: ${{ !cancelled() && env.IPHONE != '' }}
+        run: |
+          set -euo pipefail
+          shots() {
+            local udid="$1" folder="cikti/$2" line name
+            xcrun simctl bootstatus "$udid" -b
+            xcrun simctl ui "$udid" appearance light
+            xcrun simctl status_bar "$udid" override --time 9:41 \
+              --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+            # Test, günlüğe "EKRAN <ad>" yazıp birkaç saniye bekler.
+            flutter test integration_test/store_shots_test.dart \
+              -d "$udid" --reporter expanded 2>&1 | tee "$folder.log" |
+              while IFS= read -r line; do
+                case "$line" in *'EKRAN '*) ;; *) continue ;; esac
+                name="$(printf '%s' "${line##*EKRAN }" | tr -cd 'a-z0-9-')"
+                [ -e "$folder/$name.png" ] && continue
+                xcrun simctl io "$udid" screenshot --mask=ignored \
+                  "$folder/$name.png" < /dev/null
+              done
+            xcrun simctl shutdown "$udid"
+          }
+          shots "$IPHONE" iphone
+          shots "$IPAD" ipad
+
+      - name: Görüntüleri App Store biçimine getir
+        run: |
+          set -euo pipefail
+          check() {
+            local folder="cikti/$1" sizes="$2" png jpg size count=0
+            for png in "$folder"/*.png; do
+              jpg="${png%.png}.jpg"
+              # App Store saydamlık kanalı kabul etmez; JPEG'de yoktur.
+              sips -s format jpeg -s formatOptions best "$png" --out "$jpg" > /dev/null
+              rm "$png"
+              size="$(sips -g pixelWidth -g pixelHeight "$jpg" | awk '/pixel/ {print $2}' | paste -sd x -)"
+              echo "$jpg $size"
+              case " $sizes " in *" $size "*) ;; *) echo "Beklenmeyen boyut: $size"; exit 1 ;; esac
+              count=$((count + 1))
+            done
+            [ "$count" -eq 3 ] || { echo "3 görüntü beklendi, $count var"; exit 1; }
+          }
+          check iphone '1320x2868 1290x2796 1260x2736'
+          check ipad '2064x2752 2048x2732'
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: ios-simulator
+          path: cikti
+          if-no-files-found: warn
+          retention-days: 7

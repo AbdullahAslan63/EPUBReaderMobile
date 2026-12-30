@@ -81,7 +81,8 @@ ayar değişirse sürüm artırılır ve `fromMap` içinde geçiş yazılır.
 - Açılış konumunu `resolveResumeCfi` seçer. Dosya değişmişse eski CFI geçersizdir;
   saklanan yüzdeye gidilir.
 - Varsayılan düzen kesintisiz dikey kaydırmadır. `scroll_flow.dart`, epub.js'in bölüm
-  eklerken konumu sıçratmasını düzeltir. Sayfa sayfa düzen isteğe bağlıdır.
+  eklerken konumu sıçratmasını ve paragrafın yalnızca sonu görünürken okunan yeri
+  paragrafın başı olarak bildirmesini düzeltir. Sayfa sayfa düzen isteğe bağlıdır.
 - Okuma temaları: `auto`, `light`, `dark`, `sepia`, `softDark` (arayüzde "Kehribar").
 - Yazı tipleri: yayıncının kendisi (varsayılan), Literata, Atkinson Hyperlegible Next.
   Arapça metin Amiri ile gösterilir.
@@ -115,6 +116,8 @@ varsayılan olarak 24 saat sonra siler.
 | Konum haritası ayrı kutuda | Yüzlerce KB olabilir; her kayıtta yeniden yazılmamalı |
 | Eski dönüşüm hattı (ocrmypdf + Calibre) kaldırıldı | Taranmış PDF'ten metin çıkarmıyor, sayfa resmini koyuyordu |
 | PyMuPDF yok | AGPL lisansı |
+| `material_ui` paketine geçiş ertelendi | Yayın öncesi 39 yerde değişiklik riskine değmez; `material.dart` çalışıyor. Paket Dart 3.13+ ister. Analiz notları bastırılmaz |
+| İçe aktarmada `epubx`'in yalnızca paket okuyucusu | `openBook` içindekiler tablosunu da çözer; tablo yoksa veya OPF zip'in kökündeyse geçerli kitabı reddeder. İçindekileri epub.js okur |
 | `flutter_lints` ve sıkı const kuralları | AidatPanel projesiyle uyumlu kalsın |
 | Sabit sunucu adresi, açık uçlar | Kullanıcıdan adres veya anahtar istenmez; IP başına sınır korur |
 
@@ -155,6 +158,7 @@ EPUB dosyası değişince o kitabın konum haritası ve kayıtlı CFI'si silinir
 | Kullanıcı seçimi iptal etti | Sessizce çıkılır |
 | Bozuk veya geçersiz EPUB | Türkçe mesaj; yarım kayıt kalmaz. Toplu eklemede dosyanın adı söylenir |
 | Metadata veya kapak yok | Placeholder (dosya adı veya "Bilinmeyen") ile eklenir |
+| Seçicinin geçici kopyaları (Android, iOS) | Ekleme bitince, hata olsa da silinir. Masaüstünde yol dosyanın aslıdır; dokunulmaz |
 | Kopyalama veya disk hatası | Net mesaj; veritabanına yazılmaz |
 | İzin reddi | Neden gerektiğini söyleyen mesaj |
 | Kayıtlı dosya sonradan silinmiş | Kitaplıkta "dosya bulunamadı" ve yeniden ekleme yolu |
@@ -186,3 +190,6 @@ sırt yazısı Sofia Sans Condensed'dir. Belirteçler `lib/theme/` içindedir.
 - **Android sürümü:** `.github/workflows/android-release.yml` elle başlatılır. Derleme işi
   imza anahtarını görmez; anahtar yalnızca `play` ortamının gizli değerlerinden, ayrı
   imzalama işinde okunur.
+- **iOS denemesi:** `.github/workflows/ios-simulator.yml` cihaz testlerini iPhone simülatöründe
+  koşar, iPhone ve iPad'de App Store için okuma ekranını çeker. Elle veya `ios-deneme` dalına
+  push ile başlar; gizli değer kullanmaz. "Şiraze ile aç" ve paylaşmayı denemez.
